@@ -126,8 +126,8 @@ header h1{font:400 24px/1 var(--display);margin:0;letter-spacing:.01em}
           <dt>입력 이력</dt><dd>누른 버튼과 기술 이름을 알아냄</dd>
           <dt>공격 데이터</dt><dd>콤보 대미지와 남은 체력을 계산해 킬각을 찾음</dd></dl></li>
         <li><b>1080p · 60fps로 게임 화면 전체 녹화</b><p>화면 비율은 16:9, 파일은 H.264 MP4, HDR은 끄기. 채팅창이나 알림이 게임 화면을 가리지 않게 할 것</p></li>
-        <li><b>1라운드 시작부터 경기 끝까지 1배속으로 재생</b><p>중간부터 녹화하면 라운드 점수를 알 수 없어 킬각 등급이 달라질 수 있음</p></li>
-        <li><b>녹화한 파일을 열고 분석 대상 고르기</b><p>내가 왼쪽이면 PLAYER 1, 오른쪽이면 PLAYER 2. 읽는 동안 이 탭을 띄워 둘 것. 영상은 이 브라우저 안에서만 읽고 어디에도 올리지 않음</p></li>
+        <li><b>1라운드 시작부터 녹화</b><p>녹화하는 동안 리플레이는 1배속으로 둘 것. 중간부터 녹화하면 라운드 점수를 알 수 없어 킬각 등급이 달라질 수 있음. 경기가 끝나기 전에 멈추면 녹화한 데까지만 분석함</p></li>
+        <li><b>녹화한 파일을 열고 분석 대상 고르기</b><p>내가 왼쪽이면 PLAYER 1, 오른쪽이면 PLAYER 2. 파일에서 프레임을 바로 읽으므로 영상을 재생할 필요 없음. 영상은 이 브라우저 안에서만 읽고 어디에도 올리지 않음</p></li>
       </ol>
     </div>
     <div class="transport">
@@ -243,7 +243,7 @@ kbd{background:var(--raise);border:1px solid var(--line);border-radius:3px;paddi
     <summary>녹화 방법과 한계</summary>
     <ul>
       <li>리플레이에서 프레임 미터, 입력 이력, 공격 데이터 표시를 모두 켜고 16:9 화면 전체를 1080p · 60fps로 녹화. 1080p에서 맞췄고 다른 해상도는 비율로 환산해 읽음</li>
-      <li>읽는 동안 이 탭을 화면에 띄워 둘 것. 탭을 가리면 브라우저가 재생을 늦춰 프레임을 놓침</li>
+      <li>MP4는 재생하지 않고 파일에서 모든 프레임을 바로 읽음. 다른 형식이라 바로 읽지 못하면 재생하면서 읽는데, 그때는 상태 줄에 안내가 나오고 이 탭을 화면에 띄워 두어야 함. 탭을 가리면 브라우저가 재생을 늦춰 프레임을 놓침</li>
       <li>브라우저가 재생하지 못하는 코덱이면 열리지 않음. H.264로 녹화하거나 Chrome·Edge 최신 버전으로 열 것</li>
       <li>캐릭터 사이의 거리는 읽지 못함. 거리에 달린 조언에는 "닿는 거리였다면"을 붙임. 장풍 싸움은 판단하지 않음</li>
       <li>장면 탭은 프레임과 체력으로 판단할 수 있는 장면만 셈. 크게 맞음은 등급이 아니라 2000 이상 콤보를 맞은 자리</li>
@@ -2519,14 +2519,14 @@ async function loadMp4(){ if(MP4) return MP4;
 async function readExact(file, bar){
   if(typeof VideoDecoder==="undefined" || !file) return null;
   const M=await loadMp4(); if(!M) return null;
-  const boxes=[]; for(let o=0;o<file.size;){ const h=new DataView(await file.slice(o,o+16).arrayBuffer()); if(h.byteLength<8) break; let n=h.getUint32(0);
-    const t=String.fromCharCode(h.getUint8(4),h.getUint8(5),h.getUint8(6),h.getUint8(7)); if(n===1 && h.byteLength>=16) n=Number(h.getBigUint64(8)); if(n===0) n=file.size-o; if(n<8) break; boxes.push({t,o,n}); o+=n; }
+  const boxes=[]; for(let o=0;o<file.size;){ const h=new DataView(await file.slice(o,o+16).arrayBuffer()); if(h.byteLength<8) break; let n=h.getUint32(0); const hd= n===1 ? 16 : 8;
+    const t=String.fromCharCode(h.getUint8(4),h.getUint8(5),h.getUint8(6),h.getUint8(7)); if(n===1 && h.byteLength>=16) n=Number(h.getBigUint64(8)); if(n===0) n=file.size-o; if(n<8) break; boxes.push({t,o,n,hd}); o+=n; }
   const mdat=boxes.find(x=>x.t==="mdat"); if(!mdat || !boxes.some(x=>x.t==="moov") ) return null; const frag=boxes.some(x=>x.t==="moof");      // 조각난 mp4(내려받은 영상에 많음)는 조각을 앞에서부터 모두 읽음
   const f=M.createFile(), pend=[]; let track=null, err=null;
   f.onError=e=>{ err="mp4 "+e; }; f.onSamples=(id,u,ss)=>{ for(const x of ss) pend.push(x); };
   f.onReady=i=>{ track=i.videoTracks[0]; if(track){ f.setExtractionOptions(track.id,null,{nbSamples:120}); f.start(); } };
   const put=async(a,b)=>{ const ab=await file.slice(a,b).arrayBuffer(); ab.fileStart=a; f.appendBuffer(ab); };
-  const first=frag ? boxes.find(x=>x.t==="moof") : mdat, m0= frag ? first.o : Math.min(mdat.o+16, mdat.o+mdat.n), mEnd= frag ? file.size : mdat.o+mdat.n;
+  const first=frag ? boxes.find(x=>x.t==="moof") : mdat, m0= frag ? first.o : mdat.o+mdat.hd, mEnd= frag ? file.size : mdat.o+mdat.n;
   await put(0,m0); if(!frag) for(const x of boxes) if(x.o>mdat.o) await put(x.o,x.o+x.n);
   if(!track || err) return null;
   let desc=null; for(const e of f.getTrackById(track.id).mdia.minf.stbl.stsd.entries){ const bx=e.avcC||e.hvcC||e.vpcC||e.av1C;
