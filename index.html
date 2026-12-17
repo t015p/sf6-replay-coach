@@ -174,7 +174,6 @@ header h1{font:400 24px/1 var(--display);margin:0;letter-spacing:.01em}
 .ev.calm{padding:9px 14px 10px} .ev.calm .do{margin:3px 0 0} .ev.calm canvas{margin:7px 0 6px} .ev.calm .do b{font-size:15px;line-height:1.4} .ev.calm .do span{font-size:14px;font-weight:600} .ev.calm p{margin-top:2px;font-size:13px;color:var(--mut)}
 .gsum{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);padding:0 2px 4px} .gsum span{display:inline-flex;align-items:center;gap:6px} .gsum b{color:var(--fg);font-weight:700} .gsum p{margin:0;flex-basis:100%;font-size:12px}
 .none{color:var(--mut);padding:20px 2px}
-.dnote{margin:0;padding:0 2px 4px;font-size:13px;line-height:1.55;color:var(--fg);max-width:68ch} .ev p.old{margin-top:6px;font-size:12px;color:var(--mut)}
 .rv-h{font-size:13px;font-weight:700;color:var(--mut);margin:8px 0 0}
 .talk{padding:14px 0;border-top:1px solid var(--line)}.talk p{margin:0 0 10px;line-height:1.65;max-width:68ch}.talk ul{margin:0 0 12px;padding-left:1.2em;max-width:68ch;color:var(--mut,inherit)}.talk li{margin:4px 0;line-height:1.55}
 .rv{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:0 12px;padding:12px 0;border-top:1px solid var(--line)}
@@ -1204,7 +1203,7 @@ const sumA=m=> /\*/.test(String(m.a||"")) ? String(m.a).replace(/\([^)]*\)/g,"")
 function nameMove(ch, g){
   let all=FD[ch]||[];
   // 잡기: 모던은 약+중을 함께 누름. 닿자마자 긴 연출로 들어간 기술은 잡기 이름만 찾고, 못 찾으면 타격 이름을 붙이지 않음
-  const LM=MOD_BIT.L|MOD_BIT.M, modThrow= !!g.inp && g.inp.lag<=4 && (g.inp.all&~MOD_BIT.AUTO)===LM && g.startup===5 && g.active>0 && g.active<=3;
+  const LM=MOD_BIT.L|MOD_BIT.M, modThrow= !!g.inp && g.inp.lag<=4 && (g.inp.all&~MOD_BIT.AUTO)===LM && (g.startup===5 || all.some(m=>typeOf(m)==="throw" && lead(m.s)===g.startup)) && g.active>0 && g.active<=3;
   if(g.grab) all=all.filter(m=>m.lv==="T");
   const thName=()=>{ const th=all.filter(m=>typeOf(m)==="throw" && Math.abs(lead(m.s)-g.startup)<=1), by=d=>th.filter(m=>cmdOf(m)===d+"LPLK"); if(!th.length) return []; return [by(g.inp.dir), by(""), by(5), th.slice(0,1)].find(x=>x.length); };
   if(modThrow && !g.air && !g.noStart && !all.some(m=>m.lv==="T" && typeOf(m)!=="throw" && typeOf(m)!=="super" && lead(m.s)===g.startup && inputScore(m,g.inp)>=5)){ const q=thName(); if(q.length) return q; }
@@ -2068,17 +2067,6 @@ function drawStrip(cv,v,color){
   ctx.fillStyle="#a3a9b5"; ctx.font=`${11*d}px Pretendard,sans-serif`; ctx.textBaseline="middle"; ctx.fillText("나",0,top+rh/2); ctx.fillText("상대",0,top+rh+1*d+rh/2);
 }
 
-/* 게임 패치 뒤의 영상인데 데이터가 패치 전 것이면 알림. 데이터를 새로 넣으면 framedata.json의 commitDate와 combos.json의 exported가 바뀌어 저절로 사라짐 */
-const PATCH_DAY="2026-12-17";
-let DATA_DAY={fd:"",cb:""};
-function dayOf(file){            // 파일 이름의 날짜가 먼저, 없으면 파일을 저장한 날
-  if(!file) return ""; const z=x=>String(x).padStart(2,"0");
-  for(const m of (file.name||"").matchAll(/(?<!\d)(20\d\d)([-_. ]?)(\d\d)\2(\d\d)(?!\d)/g)) if(+m[3]>=1 && +m[3]<=12 && +m[4]>=1 && +m[4]<=31) return `${m[1]}-${m[3]}-${m[4]}`;
-  const d=new Date(file.lastModified||0); return file.lastModified ? `${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}` : ""; }
-const oldData=()=>!!(S && S.day && S.day>=PATCH_DAY && [DATA_DAY.fd,DATA_DAY.cb].some(d=>d && d<PATCH_DAY));
-const BY_DATA=["route","weak_start","weak_punish","missed_punish","punished","kill_missed","sa_over","loose_setup","slow_rev"];      // 프레임·콤보 데이터와 비교해서 말하는 카드
-const patchNote=()=> oldData() ? `<p class="dnote">${+PATCH_DAY.slice(5,7)}월 ${+PATCH_DAY.slice(8)}일 게임 패치 뒤의 영상인데, 기술과 콤보 데이터는 아직 패치 전 것임. 추천과 기술 이름은 틀릴 수 있음. 대미지, 게이지, 유리 프레임은 화면에서 읽으므로 영향 없음</p>` : "";
-
 function recompute(){
   $("main").classList.toggle("start", !S && !hasVideo);
   if(!S){                                          // 아직 영상을 열지 않음
@@ -2094,16 +2082,16 @@ function recompute(){
   E=R.events.filter(e=>e.kind==="missed_punish").concat(RV.weak.map(w=>({kind:"weak_punish",...w})), RV.press, RV.moments);
   E=gradeAll(E); E.forEach(ev=>ev.view= ev.act ? {big:ev.big, act:ev.act, why:ev.why, moves:"", from:ev.from===undefined?nearestIdx(ev.t):ev.from, len:ev.len||1, cap:ev.cap||knOf(ev)} : viewOf(ev));
   $("nEv").textContent=E.length; $("nRv").textContent=RV.talk.length+RV.fix.length+RV.good.length+RV.note.length;
-  const box=$("pane-ev"), old=oldData(); box.innerHTML=patchNote();
-  if(!E.length) box.innerHTML+=`<p class="none">${meCh()?"프레임과 체력으로 판단할 수 있는 장면이 없음. 경기 총평을 볼 것":"해당 장면 없음"}${meCh()?"":" · 캐릭터를 알아내지 못함. 아래 '녹화 방법과 한계'에서 지정하면 기술 이름과 확반 기술이 같이 나옴"}</p>`;
+  const box=$("pane-ev"); box.innerHTML="";
+  if(!E.length) box.innerHTML=`<p class="none">${meCh()?"프레임과 체력으로 판단할 수 있는 장면이 없음. 경기 총평을 볼 것":"해당 장면 없음"}${meCh()?"":" · 캐릭터를 알아내지 못함. 아래 '녹화 방법과 한계'에서 지정하면 기술 이름과 확반 기술이 같이 나옴"}</p>`;
   if(E.length){ const d=document.createElement("div"); d.className="gsum"; d.innerHTML=Object.keys(GR).map(g=>`<span>${mk(g)}${GR[g].n}<b class="num">${E.filter(ev=>ev.grade===g).length}</b></span>`).join("")+`<p>프레임과 체력으로 판단할 수 있는 장면만 셈. 크게 맞음은 등급이 아니라 2000 이상 콤보를 맞은 자리</p>`; box.appendChild(d); }
   E.forEach((ev,i)=>{ const v=ev.view, G=GR[ev.grade], calm=!stopAt(ev), b=document.createElement("button"); b.type="button"; b.className="ev"+(calm?" calm":""); b.dataset.i=i;
     b.innerHTML=`<div class="k">${mk(ev.grade)}<b style="color:${G.c}">${G.n}</b>${knOf(ev)}<span class="t num">${roundAt(ev.t)?roundAt(ev.t)+" · ":""}${fmtT(ev.t)}</span></div>
       <div class="do">${v.big?`<b class="num"${calm?"":` style="color:${G.c}"`}>${esc(v.big)}</b>`:""}<span>${esc(v.act)}</span></div>
-      ${calm && !ev.cap?"":`<canvas aria-hidden="true"></canvas>`}${v.why.map(l=>`<p>${esc(l)}</p>`).join("")}${v.moves?`<div class="moves num">${v.moves}</div>`:""}${old && BY_DATA.includes(ev.kind)?`<p class="old">패치 전 데이터 기준</p>`:""}`;
+      ${calm && !ev.cap?"":`<canvas aria-hidden="true"></canvas>`}${v.why.map(l=>`<p>${esc(l)}</p>`).join("")}${v.moves?`<div class="moves num">${v.moves}</div>`:""}`;
     b.setAttribute("aria-label",`${G.n} ${knOf(ev)} ${fmtT(ev.t)} ${v.big} ${v.act}`);
     b.addEventListener("click",()=>gotoEvent(i)); box.appendChild(b); });
-  const rv=$("pane-rv"); let h=patchNote();
+  const rv=$("pane-rv"); let h="";
   const row=f=>`<div class="rv"><b class="num">${esc(f.big)}</b><div><h3>${esc(f.label)}</h3><p>${esc(f.text)}</p>${f.times.length?`<div class="jump">${f.times.map(t=>`<button type="button" class="num" title="${roundAt(t)}" data-t="${t.toFixed(2)}">${fmtT(t)}</button>`).join("")}</div>`:""}</div></div>`;
   const say=f=>`<div class="talk"><p>${esc(f.text)}</p>${f.tips&&f.tips.length?`<ul>${f.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}${f.times.length?`<div class="jump">${f.times.map(t=>`<button type="button" class="num" title="${roundAt(t)}" data-t="${t.toFixed(2)}">${fmtT(t)}</button>`).join("")}</div>`:""}</div>`;
   if(RV.talk.length) h+=`<h2 class="rv-h">피드백</h2>`+RV.talk.map(say).join("")+(RV.talk.some(f=>f.tips&&f.tips.length)?`<p class="mut src">대안은 풋시즈 핸드북(Maj)과 SuperCombo Wiki에서 옮김</p>`:"");
@@ -2358,7 +2346,7 @@ async function startAnalysis(){
   if(exact) fps=snapFps((ts.length-1)/(ts[ts.length-1]-ts[0]));
   else { const ds=[]; for(let i=1;i<ts.length&&ds.length<400;i++){ const dd=ts[i]-ts[i-1]; if(dd>0) ds.push(dd); } if(ds.length){ ds.sort((a,b)=>a-b); fps=snapFps(1/ds[ds.length>>2]); } }
   const RDS=roundsOf(frames,ts), HH=trueHp(frames,ts,RDS.starts), CN=cornerOf(frames,tl), DM=comboDmgOf(frames,HH), BO=trueBo(frames), DD=trueDg(frames); for(let p=0;p<2;p++) for(let i=0;i<BO[p].length;i++) if(BO[p][i]) DD[p][i]=0;
-  S={tl,tsec:ts,STK:stockOf(frames),CD:DM?DM.CD:null,SCL:scaleOf(frames),CDU:DM?DM.U:null,CO:CN?CN.co:null,PAN:CN?CN.pan:null,TM:RDS.tm,RD:RDS.rd,H:HH,D:DD,B:BO,SA:trueSa(frames),IN:[settleInputs(frames,0),settleInputs(frames,1)],names,duration:dur,fps,sample:false,exact,day:dayOf(curFile)}; window.__last={frames:frames.length};
+  S={tl,tsec:ts,STK:stockOf(frames),CD:DM?DM.CD:null,SCL:scaleOf(frames),CDU:DM?DM.U:null,CO:CN?CN.co:null,PAN:CN?CN.pan:null,TM:RDS.tm,RD:RDS.rd,H:HH,D:DD,B:BO,SA:trueSa(frames),IN:[settleInputs(frames,0),settleInputs(frames,1)],names,duration:dur,fps,sample:false,exact}; window.__last={frames:frames.length};
   recompute();
   const cover= exact ? 1 : frames.length/Math.max(1,Math.round(dur*fps));
   const sum=`읽기 끝. 장면 ${E.length}건, 총평 ${RV.talk.length+RV.fix.length+RV.good.length+RV.note.length}건`;
@@ -2393,13 +2381,13 @@ fetch("framedata.json").then(r=>{ if(!r.ok) throw new Error(r.status); return r.
   FD=j.chars||{}; const names=Object.keys(FD).sort((a,b)=>a.localeCompare(b));
   for(const id of ["selP1","selP2"]) $(id).innerHTML='<option value="">자동</option>'+names.map(n=>`<option value="${esc(n)}">${esc(koCh(n))}</option>`).join("");
   HPMAX=(j.meta&&j.meta.hp)||{}; DASH=(j.meta&&j.meta.dash)||{};
-  const m=j.meta||{}; DATA_DAY.fd=m.commitDate||"";
-  $("fdInfo").innerHTML=`프레임 데이터: <a href="https://github.com/D4RKONION/FAT">FAT</a> (GPL-3.0), 기준일 ${esc(m.commitDate||"?")}, 캐릭터 ${names.length}명. 게임 패치 뒤에는 <a href="https://github.com/D4RKONION/FAT/commits/master/src/js/constants/framedata/SF6FrameData.json">원본 변경 이력</a>의 최신 날짜와 비교할 것`;
+  const m=j.meta||{};
+  $("fdInfo").innerHTML=`프레임 데이터: <a href="https://github.com/D4RKONION/FAT">FAT</a> (GPL-3.0), 기준일 ${esc(m.commitDate||"?")}${m.patch?`에 <a href="${esc(m.patch.url)}">12월 17일 패치 노트(비공식 번역)</a>의 수치 ${m.patch.n}개를 더함`:""}, 캐릭터 ${names.length}명. 게임 패치 뒤에는 <a href="https://github.com/D4RKONION/FAT/commits/master/src/js/constants/framedata/SF6FrameData.json">원본 변경 이력</a>의 최신 날짜와 비교할 것`;
   recompute();
 }).catch(()=>{ $("fdInfo").textContent="프레임 데이터를 불러오지 못함. 새로 고칠 것"; });
 fetch("gaps.json").then(r=>r.ok?r.json():{}).then(j=>{ GP=j||{}; recompute(); }).catch(()=>{});
-fetch("combos.json").then(r=>r.ok?r.json():{}).then(j=>{ CB=j||{}; const m=CB.meta||{}; DATA_DAY.cb=m.exported||"";
-  for(const k of Object.keys(CB.chars||{})) CB.chars[k]=CB.chars[k].filter(r=>!/Bayani|denjin|\.\.\.|\betc\b|Combo\)|\(Special\)/i.test(r.r));      // 화면으로 확인할 수 없는 상태(바야니·전인)가 필요하거나 뒤가 생략된 루트
+fetch("combos.json").then(r=>r.ok?r.json():{}).then(j=>{ CB=j||{}; const m=CB.meta||{};
+  for(const k of Object.keys(CB.chars||{})) CB.chars[k]=CB.chars[k].filter(r=>!r.old && !/Bayani|denjin|\.\.\.|\betc\b|Combo\)|\(Special\)/i.test(r.r));      // 화면으로 확인할 수 없는 상태(바야니·전인)가 필요하거나 뒤가 생략된 루트, 패치로 대미지가 달라진 루트(old)
   $("cbInfo").textContent=`${m.exported||""} 기준, 표로 정리된 ${m.chars||0}명 ${m.rows||0}개 루트.${m.mine?` 잉그리드는 내 노션 목록 ${m.mine.Ingrid}개 루트를 함께 씀.`:""}`; recompute(); }).catch(()=>{});
 
 /* 예시 데이터 */
@@ -2419,12 +2407,12 @@ function loadSample(SM){
   const CD= SM.CD ? SM.CD.map(r=>un(r,1,Int32Array)) : null;
   const CDU= SM.CDU ? SM.CDU.map(r=>un(r,1,Uint8Array)) : null, SCL= SM.SCL ? SM.SCL.map(r=>un(r,1,Int32Array)) : null;
   const STK= SM.STK ? SM.STK.map(r=>un(r,1,Int8Array)) : null;
-  S={tl,tsec,H,D,B,SA:SAg,IN,TM,RD,CO,CD,SCL,CDU,STK,names:SM.N||["",""],duration:n/SM.fps,fps:SM.fps,sample:true,day:SM.DAY||""}; recompute();
+  S={tl,tsec,H,D,B,SA:SAg,IN,TM,RD,CO,CD,SCL,CDU,STK,names:SM.N||["",""],duration:n/SM.fps,fps:SM.fps,sample:true}; recompute();
 }
 window.exportSample=()=>{ if(!S) return null; const n=S.H[0].length;
   const rle=(a,mul)=>{ const o=[]; let i=0; while(i<n){ const v=Math.round(a[i]*mul); let j=i; while(j<n && Math.round(a[j]*mul)===v) j++; o.push([j-i,v]); i=j; } return o; };
   let pf=0; const df=[], g=[]; S.tl.forEach((e,i)=>{ df.push(e.f-pf); pf=e.f; if(e.g) g.push(i); });
-  return {n, DV:2, DAY:S.day||"", fps:S.fps, N:S.names, H:S.H.map(a=>rle(a,1000)), D:S.D.map(a=>rle(a,100)), B:S.B.map(a=>rle(a,1)), SA:S.SA.map(a=>rle(a,100)), IN:S.IN?S.IN.map(a=>rle(a,1)):null, TM:S.TM?rle(S.TM,1):null, CO:S.CO?rle(S.CO,1):null, CD:S.CD?S.CD.map(a=>rle(a,1)):null, CDU:S.CDU?S.CDU.map(a=>rle(a,1)):null, SCL:S.SCL?S.SCL.map(a=>rle(a,1)):null, STK:S.STK?S.STK.map(a=>rle(a,1)):null, RD:S.RD?rle(S.RD,1):null,
+  return {n, DV:2, fps:S.fps, N:S.names, H:S.H.map(a=>rle(a,1000)), D:S.D.map(a=>rle(a,100)), B:S.B.map(a=>rle(a,1)), SA:S.SA.map(a=>rle(a,100)), IN:S.IN?S.IN.map(a=>rle(a,1)):null, TM:S.TM?rle(S.TM,1):null, CO:S.CO?rle(S.CO,1):null, CD:S.CD?S.CD.map(a=>rle(a,1)):null, CDU:S.CDU?S.CDU.map(a=>rle(a,1)):null, SCL:S.SCL?S.SCL.map(a=>rle(a,1)):null, STK:S.STK?S.STK.map(a=>rle(a,1)):null, RD:S.RD?rle(S.RD,1):null,
     a:S.tl.map(e=>e.a).join(""), b:S.tl.map(e=>e.b).join(""), m:S.tl.map(e=>e.m||0).join(""), df, g}; };
 loadSample(SAMPLE);
 recompute();
