@@ -180,8 +180,10 @@ header h1{font:400 24px/1 var(--display);margin:0;letter-spacing:.01em}
 .pane .detail{margin:2px 0 10px}
 .gsum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);padding:2px 10px 10px} .gsum span{display:inline-flex;align-items:center;gap:6px} .gsum b{color:var(--fg);font-weight:700}
 .none{color:var(--mut);padding:20px 2px}
-.rv-h{font-size:13px;font-weight:700;color:var(--mut);margin:14px 0 4px;padding:0 10px} .rv-h:first-child{margin-top:4px}
-.situ{margin:14px 0 0;padding:10px 14px 4px;background:var(--raise);border-radius:var(--r);max-width:72ch} .detail .situ h3{margin:0 0 6px} .detail .situ ul{margin-bottom:6px}
+.tp{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)} .tp:first-child{margin-top:0;padding-top:0;border-top:0} .detail .tp .src{margin-top:8px}
+.detail .rw{margin:0;padding:0;border:0;background:none} .detail .rw+.rw{border-top:1px solid var(--line)} .rw summary{display:flex;align-items:baseline;gap:4px 12px;padding:12px 0;cursor:pointer;font-size:15px;font-weight:600;line-height:1.45;list-style:none} .rw summary::-webkit-details-marker{display:none} .rw summary b{min-width:3.2em;font-weight:800} .rw summary span{flex:1}
+.rw summary::after{content:"";width:7px;height:7px;flex:none;align-self:center;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(45deg)} .rw[open] summary::after{transform:rotate(225deg)} .rw summary:hover span{text-decoration:underline;text-underline-offset:3px} .rw>div{padding:0 0 18px}
+.situ{margin:14px 0 0;padding:10px 14px 4px;background:var(--raise);border-radius:var(--r);max-width:72ch} .detail .situ h3{margin:0 0 6px} .detail .situ h3.situ-ch{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)} .detail .situ ul{margin-bottom:6px}
 .pt+.pt{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)} .detail .pt h3{margin-top:0}
 .jump{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .jump button{background:var(--raise);border:1px solid var(--line);border-radius:var(--r);padding:4px 10px;font-size:12.5px;cursor:pointer;min-height:28px}
@@ -2003,7 +2005,7 @@ function review(S, me, meCh, opCh, fastest){
   { const cnt=(xs,r)=>xs.filter(x=>x.r===r).length, uniq=a=>[...new Set(a)], rng=xs=>{ const a=Math.min(...xs.map(x=>x.su)), b=Math.max(...xs.map(x=>x.su)); return a===b?`${a}F`:`${a}~${b}F`; };
     if(slowOp.length){ const xs=slowOp, hit=cnt(xs,"hit"), row={big:`${cnt(xs,"rev")}/${xs.length}`, label:"발생 긴 기술 대응",
         text:`상대 ${uniq(xs.map(x=>x.k)).join(", ")} ${xs.length}번 · 모션 시작부터 닿기까지 ${rng(xs)}라 보고 무적기를 누를 수 있음 · 무적기로 끊음 ${cnt(xs,"rev")} · 가드 ${cnt(xs,"block")} · 맞음 ${hit} · 그때 쓸 수 있던 것: ${uniq(xs.flatMap(x=>x.opts)).join(", ")} (닿는 거리일 때)`, times:xs.map(x=>x.t).slice(0,5)};
-      if(hit>=1) fix.push({w:3+hit*2, sk:{kind:"slow_op", n:hit, of:xs.length}, ...row}); else note.push(row); }
+      if(hit>=1) fix.push({w:3+hit*2, sk:{kind:"slow_op", n:hit, of:xs.length, k:(xs.find(x=>x.r==="hit")||xs[0]).k}, ...row}); else note.push(row); }
     if(slowMe.length){ const xs=slowMe, rev=cnt(xs,"rev"), row={big:`${xs.length}번`, label:"발생 긴 기술을 쓴 순간",
         text:`내 ${uniq(xs.map(x=>x.k)).join(", ")} ${xs.length}번은 상대가 움직일 수 있고 무적기 쓸 게이지가 있을 때 나옴 (닿기까지 ${rng(xs)}) · 상대가 무적기로 끊음 ${rev} · 가드 ${cnt(xs,"block")} · 히트 ${cnt(xs,"hit")} · 상대가 쓸 수 있던 것: ${uniq(xs.flatMap(x=>x.opts)).join(", ")}`, times:xs.map(x=>x.t).slice(0,5)};
       if(rev>=1) talk.push({w:3+rev*2, sk:{kind:"slow_me", n:rev, of:xs.length}, text:row.text.replace(/ · /g,". ")+".", tips:[HB.e06], times:row.times}); else note.push(row); }
@@ -2281,6 +2283,9 @@ function drawStrip(cv,v,color){
 let SITU=null;
 fetch("situations.json").then(r=>r.ok?r.json():null).then(j=>{ if(j && Array.isArray(j.entries)){ SITU=j.entries.filter(x=>x && x.id && x.when && x.title && x.do); if(typeof S!=="undefined" && S && typeof recompute==="function") recompute(); } }).catch(()=>{});
 /* 기술의 종류: low 하단, overhead 중단, high 상단, throw 잡기, cmdgrab 커잡, shot 장풍, rev 무적, di 임팩트, parry 패리, reversal 드라이브 리버설, rush 러시로 낸 기본기, air 공중, normal, special, super. 이름 후보가 둘이면 둘 다 맞는 것만 */
+/* 상대가 어디에 있든 쫓아가 닿는 기술. 거리를 벌리라거나 헛치게 하라는 조언을 붙이지 않음. 프레임 데이터에는 없고 플레이어가 알려준 값 */
+const ANYRANGE={Ingrid:["2KKK"]}, RANGE_TXT=/닿는 거리에서|거리 밖|바깥|헛치게|거리를 (?:더 )?벌|한 걸음|낼 (?:수 있는 )?거리|쓸 거리|거리를 기억|거리에서 되풀이/;
+const anyRange=(ch,k)=>(ANYRANGE[ch]||[]).some(c=>String(k||"").split(" ")[0]===c);
 const mvTags=(ch,gd,q)=>{ if(!q) q= ch && gd ? nameMove(ch,gd) : []; if(!q || !q.length) return [];
   const one=m=>{ const t=new Set(), ty=typeOf(m), lv=String(m.lv||""), c=cmdOf(m);
     if(/Drive Impact/i.test(m.n||"")) t.add("di"); else if(c==="MPMK") t.add("parry"); else if(/Drive Reversal/i.test(m.n||"")) t.add("reversal");
@@ -2305,7 +2310,7 @@ function situBase(t){ const me=+$("selSide").value, op=1-me, i=nearestIdx(t), f=
     hp: at(S.H,me), ohp: at(S.H,op), time: S.TM && S.TM[f]>=0 ? S.TM[f] : null, rd: S.RD ? S.RD[f] : null, meWall: S.CO ? corneredNear(S,me,f) : null, opWall: S.CO ? corneredNear(S,op,f) : null};
   F.lead= F.hp>=0 && F.ohp>=0 ? +(F.hp-F.ohp).toFixed(2) : null;
   F.opRev= S.SA && S.D ? (F.osa>=1 || (F.odr>=2 && !F.obo)) : null; F.meRev= S.SA && S.D ? (F.sa>=1 || (F.dr>=2 && !F.bo)) : null;
-  const w=winsAt(f); F.mp=w[me]>=1; F.omp=w[op]>=1;
+  const w=winsAt(f); F.mp=w[me]>=1; F.omp=w[op]>=1; F.me=meCh(); F.op=opCh();      // 캐릭터별 조언은 me·op로 고름
   const mc=situChar(meCh()), oc=situChar(opCh()); F.meShot=!!mc.shot; F.opShot=!!oc.shot; F.meRevMv=!!mc.rev; F.opRevMv=!!oc.rev; F.meAA=!!mc.aa;
   F.ph={shot:mc.shot, rev:mc.rev, fast:mc.fast, fastF:mc.fastF, aa:mc.aa, dr: F.dr===null ? "" : Math.floor(F.dr), odr: F.odr===null ? "" : Math.floor(F.odr), sa:F.sa, osa:F.osa}; return F; }
 /* 장면 하나의 사실 */
@@ -2339,7 +2344,7 @@ function situPat(x){ const a=x.ask||{}, F=situBase(x.times[0]||0), mc=meCh(), ph
   else if(a.kind==="shot"){ F.thr=a.thr||0; ph.thr=a.thr||0; }
   else if(a.kind==="sa"){ F.st=a.st; ph.st=a.st; }
   ph.n=F.n; ph.of=F.of; return F; }
-function situTalk(x){ const F=situBase((x.times||[])[0]||0); F.on="talk"; F.opm=[]; F.mym=[]; Object.assign(F,x.sk); F.rep=true; if(x.sk.mine){ F.mym=tagsByName(meCh(),x.sk.mine); F.ph.mine=x.sk.mine; } F.ph.n=F.n; F.ph.of=F.of; return F; }
+function situTalk(x){ const F=situBase((x.times||[])[0]||0); F.on="talk"; F.opm=[]; F.mym=[]; Object.assign(F,x.sk); F.rep=true; if(x.sk.k) F.ph.k=x.sk.k; if(x.sk.mine){ F.mym=tagsByName(meCh(),x.sk.mine); F.ph.mine=x.sk.mine; } F.ph.n=F.n; F.ph.of=F.of; return F; }
 /* when 맞추기. 값이 배열인 사실(opm, mym)은 적힌 태그가 모두 있어야 함("a|b"는 둘 중 하나, "!a"는 없어야 함). ">=3" 같은 비교, ["a","b"]는 그중 하나, "!a"는 그것이 아님 */
 function situOk(w,F){ for(const [k,v] of Object.entries(w)){ const x=F[k];
     if(Array.isArray(x)){ for(const q of [].concat(v)){ const neg=q[0]==="!", has=(neg?q.slice(1):q).split("|").some(a=>x.includes(a)); if(neg===has) return false; } continue; }
@@ -2348,16 +2353,21 @@ function situOk(w,F){ for(const [k,v] of Object.entries(w)){ const x=F[k];
       if(v[0]==="!"){ if(x===v.slice(1)) return false; continue; } }
     if(x!==v) return false; }
   return true; }
-const situScore=w=>Object.entries(w).reduce((a,[k,v])=>a+(Array.isArray(v) && (k==="opm" || k==="mym") ? v.length : 1),0);      // 태그 목록만 원소 수로 셈. ["a","b"](그중 하나)는 하나
-function situPick(F){ if(!SITU || !F) return null; let best=null;
-  for(const e of SITU){ const sc=situScore(e.when); if(best && sc<=best.sc) continue; if(!situOk(e.when,F)) continue;
+const situScore=w=>Object.entries(w).reduce((a,[k,v])=>a+(Array.isArray(v) && (k==="opm" || k==="mym" || k==="opk" || k==="myk") ? v.length : k==="me" || k==="op" ? 2 : 1),0);      // 캐릭터 조건은 2로 쳐서 같은 장면의 일반 조언보다 앞서게 함      // 태그 목록만 원소 수로 셈. ["a","b"](그중 하나)는 하나
+const situNt=k=>String(k||"").replace(/ \(추정\)$/,"").split(" 또는 ").map(x=>x.split(" ")[0]).filter(Boolean);      // "236HP (선슛) 또는 236MP (선슛)" → ["236HP","236MP"]
+/* 일반 조언(맞은 순간 하던 것까지 봄)과 캐릭터별 조언(id가 ch-)을 따로 고름. 캐릭터별 조언은 일반 조언 아래에 덧붙임(일반 조언이 없으면 그것만) */
+function situPick(F){ if(!SITU || !F) return null; const B={g:null,c:null}; F.opk=situNt(F.ph.k); F.myk=situNt(F.ph.mine); const any=anyRange(opCh(),F.ph.k); if(any) F.opm=[...(F.opm||[]),"anyrange"];
+  for(const e of SITU){ const sc=situScore(e.when), w=/^ch-/.test(e.id)?"c":"g", best=B[w]; if(best && sc<=best.sc) continue; if(!situOk(e.when,F)) continue; if(any && ![].concat(e.when.opm||[]).includes("anyrange") && RANGE_TXT.test(e.do+" "+(e.alt||[]).join(" "))) continue;
     let miss=false; const fill=v=>String(v).replace(/\{(\w+)\}/g,(m,k)=>{ const y=F.ph[k]; if(y===undefined || y===null || y==="") { miss=true; return ""; } return String(y); });
-    const o={id:e.id, sc, title:fill(e.title), do:fill(e.do), alt:(e.alt||[]).map(fill), drill: e.drill ? fill(e.drill) : ""}; if(!miss) best=o; }
-  return best; }
+    const o={id:e.id, sc, title:fill(e.title), do:fill(e.do), alt:(e.alt||[]).map(fill), drill: e.drill ? fill(e.drill) : "", src:e.src||null, who: e.when.me ? "me" : e.when.op ? "op" : ""}; if(!miss) B[w]=o; }
+  if(B.g && B.c) B.g.ch=B.c; return B.g || B.c; }
 function situAll(){ for(const ev of E) ev.situ= SITU ? situPick(situScene(ev)) : null;
   for(const x of RV.repeat) x.situ= SITU && x.ask ? situPick(situPat(x)) : null;
   for(const x of RV.talk) x.situ= SITU && x.sk ? situPick(situTalk(x)) : null; }
-const situH=s=> s ? `<section class="situ"><h3>이럴 때는 · ${esc(s.title)}</h3><p>${esc(s.do)}</p>${s.alt.length?`<p class="mut">다른 선택</p><ul>${s.alt.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${s.drill?`<p class="mut">연습: ${esc(s.drill)}</p>`:""}</section>` : "";
+const situSrc=s=> s.src ? `<p class="mut src">출처: ${s.src.url?`<a href="${esc(s.src.url)}" target="_blank" rel="noopener">${esc(s.src.by)}</a>`:esc(s.src.by)}. 요지를 새로 쓴 것</p>` : "";
+const situWho=s=> s.who==="me" ? `${KO_CH[meCh()]||meCh()}로 할 때` : s.who==="op" ? `상대가 ${KO_CH[opCh()]||opCh()}일 때` : "";
+const situBody=s=>`<p>${esc(s.do)}</p>${s.alt.length?`<p class="mut">다른 선택</p><ul>${s.alt.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${s.drill?`<p class="mut">연습: ${esc(s.drill)}</p>`:""}${situSrc(s)}`;
+const situH=s=> s ? `<section class="situ"><h3>${s.who?esc(situWho(s)):"이럴 때는"} · ${esc(s.title)}</h3>${situBody(s)}${s.ch?`<h3 class="situ-ch">${esc(situWho(s.ch))} · ${esc(s.ch.title)}</h3>${situBody(s.ch)}`:""}</section>` : "";
 
 /* ───────── 의도 질문 ───────── 되풀이된 것마다 무엇을 노렸는지 물음. 숫자로는 알 수 없는 것만 묻고, 답으로 등급이나 장면을 바꾸지 않음 */
 const ASK_SIT={ "wake|버튼":["상대 공격을 끊으려고","반격기나 무적기를 내려고","잡기를 풀려고","급해서 누름"], "wake|가드·대기":["타격을 막는 게 먼저라고 봄","잡기는 보고 풀려고 함","무엇을 할지 못 정함","의식하지 못함"], "wake|무적기":["상대가 타격을 깔 거라고 봄","빠져나올 다른 방법이 없었음","지고 있어서 승부를 봄","급해서 냄"],
@@ -2411,7 +2421,7 @@ function evidenceOf(){ const me=+$("selSide").value, op=1-me, ev=[], add=(id,kin
   { const W=["blunder","mistake","hit","inaccuracy","choice","brilliant","best","good"], src=[...RV.repeat.map((x,i)=>[x.situ,`P${i+1}`,x.times]), ...RV.talk.filter(x=>!/이상 콤보를/.test(x.text)).slice(0,6).map((x,i)=>[x.situ,`T${i+1}`,x.times]),
       ...E.slice(0,40).map((e,i)=>[e.situ,`S${i+1}`,[e.t],W.indexOf(e.grade)]).sort((a,b)=>a[3]-b[3])], by=new Map();
     for(const [s,id,ts] of src){ if(!s) continue; if(!by.has(s.id)){ if(by.size>=14) continue; by.set(s.id,{s,on:[],ts:[]}); } const u=by.get(s.id); u.on.push(id); u.ts.push(...ts); }
-    let k=0; for(const u of by.values()){ const s=u.s, txt=`${s.title}: ${s.do}${s.alt.length?` 다른 선택: ${s.alt.join(" / ")}.`:""}${s.drill?` 연습: ${s.drill}`:""}`;
+    let k=0; for(const u of by.values()){ const s=u.s, txt=`${s.title}: ${s.do}${s.alt.length?` 다른 선택: ${s.alt.join(" / ")}.`:""}${s.drill?` 연습: ${s.drill}`:""}${s.ch?` · 캐릭터별(${situWho(s.ch)}) ${s.ch.title}: ${s.ch.do}`:""}`;
       add(`G${++k}`,"상황별 조언",`(해당 ${u.on.slice(0,8).join(", ")}) ${txt}`.slice(0,1400),[...new Set(u.ts)].slice(0,6)); const g=ev[ev.length-1]; g.on=u.on; g.short=`${s.title}: ${s.do}`.slice(0,600); } }
   // 위에 나온 상대 기술과, 내가 일어날 때·막은 뒤 쓸 수 있는 기술의 데이터
   { const oc=opCh(), mc=meCh(), num=v=>v===null||v===undefined||v===""?"":String(v).replace(/\s/g,""), LVN={H:"상단(서서도 앉아서도 막힘)",M:"중단(서서만 막힘)",L:"하단(앉아서만 막힘)",T:"잡기"}, names=new Set(RV.repeat.filter(x=>x.ask && x.ask.kind==="by").flatMap(x=>[x.ask.k,x.ask.pre]).filter(Boolean).map(jnAll)); let k=0;
@@ -2498,33 +2508,34 @@ let RI=[], rvSel="", curEv=-1, selKey="", tab="ev";
 function aiBar(){ const st=aiState(), r=st.res, left=askLeft();
   return `<div class="aibar">${st.ctl ? `<button type="button" class="btn" data-ai="stop">그만 받기</button>` : AI ? `<button type="button" class="btn${r?"":" primary"}" data-ai="go">${r?"다시 받기":"총평 받기"}</button>${AI.relay && st.err ? `<button type="button" class="btn" data-ai="copy">글로 복사</button>` : ""}` : `<button type="button" class="btn" data-ai="copy">글로 복사</button>`}<span id="aiMsg" class="mut" role="status">${esc(st.ctl ? "Claude가 쓰는 중. 1분 넘게 걸릴 수 있음" : st.err || (!AI && aiOff) || (r && AI && r.sig!==ansSig() ? "답이 바뀜. 다시 받으면 새 답으로 씀" : !r && left ? `아직 답하지 않은 질문 ${left}개. 답하면 조언이 더 맞게 나옴` : ""))}</span></div>`; }
 const firstLine=s=>String(s).split(/(?<=[^\d]\.)\s/)[0].replace(/\.$/,"");
-function reviewItems(){ const L=[], add=(g,id,big,label,html)=>L.push({g,id,big,label,html}), st=aiState(), r=st.res;
-  const one=f=>()=>`<div class="do"><b class="num">${esc(f.big)}</b><span>${esc(f.label)}</span></div><p>${esc(f.text)}</p>${jumpH(f.times)}${situH(f.situ)}${f.tips&&f.tips.length?`<h3>대신 해 볼 것</h3><ul>${f.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}`, srcH=x=>x.src.length?`<p class="mut src">참고: ${esc(x.src.join(", "))}</p>`:"";
+function reviewItems(){ const L=[], add=(id,big,label,html)=>L.push({id,big,label,html}), st=aiState(), r=st.res;
+  const srcH=x=>x.src.length?`<p class="mut src">참고: ${esc(x.src.join(", "))}</p>`:"";
   if(meCh() && opCh()){
     const warn=()=>`<p class="mut src">Claude가 쓴 글이라 틀릴 수 있음. 시각을 눌러 장면을 보고 판단할 것.${r.cut?` 근거에 없는 숫자나 기술이 들어간 ${r.cut}곳은 뺌`:""}</p>`;
-    if(RV.ask.length) add("AI 총평","ask",`${RV.ask.length-askLeft()}/${RV.ask.length} 답함`,"의도 질문",()=>`<h2>의도 질문</h2><p class="mut">숫자로는 왜 그랬는지 알 수 없어서 묻는 것. 여러 개 골라도 되고, 답은 이 브라우저에만 저장됨</p><div class="grid2">${RV.ask.map((o,i)=>{ const v=askAns(o.id);
+    if(RV.ask.length) add("ask",`${RV.ask.length-askLeft()}/${RV.ask.length} 답함`,"의도 질문",()=>`<h2>의도 질문</h2><p class="mut">숫자로는 왜 그랬는지 알 수 없어서 묻는 것. 여러 개 골라도 되고, 답은 이 브라우저에만 저장됨</p><div class="grid2">${RV.ask.map((o,i)=>{ const v=askAns(o.id);
       return `<div class="ask" role="group" aria-labelledby="askq${i}"><p id="askq${i}">${esc(o.q)}</p>${jumpH(o.times)}<div class="opts">${o.opts.map((x,k)=>`<button type="button" data-ask="${i}" data-opt="${k}" aria-pressed="${v.p.includes(x)}">${esc(x)}</button>`).join("")}</div><input type="text" data-ask="${i}" maxlength="120" placeholder="직접 쓰기" aria-label="직접 쓰기" value="${esc(v.t)}"></div>`; }).join("")}</div><div class="aibar"><button type="button" class="btn" data-go="ai">AI 총평으로</button></div>`);
-    add("AI 총평","ai","", st.ctl ? "총평 쓰는 중" : r && r.summary ? "이 경기를 가른 것" : r ? "총평 다시 받기" : AI ? "총평 받기" : "근거를 글로 복사",()=>`<h2>${r && r.summary ? "이 경기를 가른 것" : "AI 총평"}</h2>${r && r.summary ? `<p class="lead">${esc(r.summary.t)}</p>${srcH(r.summary)}${jumpH(r.summary.times)}` : ""}<p class="mut${r?" src":""}"${r?` style="margin-top:14px"`:""}>${AI||st.ctl ? "코드가 찾은 장면과 숫자, 의도 질문의 답만 "+(AI && AI.relay ? "중계 서버를 거쳐 " : "")+"Claude에게 보냄. 영상과 닉네임은 보내지 않음" : "이 화면에서는 Claude를 바로 부를 수 없음. 장면과 숫자, 의도 질문의 답을 글로 복사해 Claude 같은 AI에게 붙여 넣으면 됨. 영상과 닉네임은 들어가지 않음"}</p>${r?warn():""}${aiBar()}`);
-    if(r){ for(const x of r.topics) add("AI 총평","ai:"+x.k,"",AI_TOPIC[x.k],()=>`<h2>${AI_TOPIC[x.k]}</h2>${(x.pts||[x]).map(q=>`<section class="pt">${q.s?`<h3>${esc(q.s)}</h3>`:""}<p>${esc(q.t)}</p>${srcH(q)}${jumpH(q.times)}</section>`).join("")}<p class="mut src" style="margin:12px 0 0">Claude가 쓴 글이라 틀릴 수 있음</p>`);
-      if(r.work.length) add("AI 총평","ai:work",String(r.work.length),"연습할 것",()=>`<h2>연습할 것</h2><ol>${r.work.map(x=>`<li><b>${esc(x.title)}</b><p class="mut">${esc(x.why)}</p><p>${esc(x.how)}</p>${srcH(x)}${jumpH(x.times)}</li>`).join("")}</ol><p class="mut src">Claude가 쓴 글이라 틀릴 수 있음</p>`); } }
-  RV.repeat.forEach((f,i)=>add("되풀이된 것","p"+i,f.big,f.label,one(f)));
-  RV.talk.forEach((f,i)=>add("피드백","t"+i,"",firstLine(f.text),()=>`<p>${esc(f.text)}</p>${jumpH(f.times)}${situH(f.situ)}${f.tips&&f.tips.length?`<h3>대신 해 볼 것</h3><ul>${f.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul><p class="mut src">풋시즈 핸드북(Maj)과 SuperCombo Wiki에서 옮김</p>`:""}`));
-  RV.fix.forEach((f,i)=>add("고칠 점","x"+i,f.big,f.label,one(f)));
-  RV.good.forEach((f,i)=>add("잘한 점","g"+i,f.big,f.label,one(f)));
-  if(RV.note.length) add("참고","note",String(RV.note.length),"참고 수치",()=>`<h2>참고 수치</h2><div class="grid2">${RV.note.map(f=>`<div><h3>${esc(f.label)} <span class="num">${esc(f.big)}</span></h3><p>${esc(f.text)}</p>${jumpH(f.times)}</div>`).join("")}</div>`);
-  if(GUIDES){ const mc=meCh(), oc=opCh(), li=g=>`<li>${esc(g.t)} <a class="mut src" href="${esc(g.src.url)}" target="_blank" rel="noopener">${esc(g.src.by)}</a></li>`, secs=[[`내 캐릭터 (${KO_CH[mc]||mc})`,(GUIDES[mc]||[]).filter(g=>!g.vs)],[`상대 캐릭터 (${KO_CH[oc]||oc}) 대처`,(GUIDES[oc]||[]).filter(g=>g.vs)],["캐릭터 공통",GUIDES._||[]]].filter(x=>x[1].length);
-    if(secs.length) add("참고","guide",String(secs.reduce((a,x)=>a+x[1].length,0)),"공략 메모",()=>`<h2>공략 메모</h2>${secs.map(([n,G])=>`<h3>${esc(n)}</h3><ul>${G.map(li).join("")}</ul>`).join("")}<p class="mut src">note.com 공략 글의 요지를 새로 쓴 것. 이름을 누르면 원문이 열림</p>`); }
+    add("ai", r && r.sig!==ansSig() ? "답이 바뀜" : "", st.ctl ? "AI 총평 쓰는 중" : "AI 총평",()=>`<h2>${r && r.summary ? "이 경기를 가른 것" : "AI 총평"}</h2>${r && r.summary ? `<p class="lead">${esc(r.summary.t)}</p>${srcH(r.summary)}${jumpH(r.summary.times)}` : ""}${r ? r.topics.map(x=>`<section class="tp"><h2>${AI_TOPIC[x.k]}</h2>${(x.pts||[x]).map(q=>`<section class="pt">${q.s?`<h3>${esc(q.s)}</h3>`:""}<p>${esc(q.t)}</p>${srcH(q)}${jumpH(q.times)}</section>`).join("")}</section>`).join("")+(r.work.length?`<section class="tp"><h2>연습할 것</h2><ol>${r.work.map(x=>`<li><b>${esc(x.title)}</b><p class="mut">${esc(x.why)}</p><p>${esc(x.how)}</p>${srcH(x)}${jumpH(x.times)}</li>`).join("")}</ol></section>`:"") : ""}${r?`<section class="tp">${warn()}`:""}<p class="mut${r?" src":""}">${AI||st.ctl ? "코드가 찾은 장면과 숫자, 의도 질문의 답만 "+(AI && AI.relay ? "중계 서버를 거쳐 " : "")+"Claude에게 보냄. 영상과 닉네임은 보내지 않음" : "이 화면에서는 Claude를 바로 부를 수 없음. 장면과 숫자, 의도 질문의 답을 글로 복사해 Claude 같은 AI에게 붙여 넣으면 됨. 영상과 닉네임은 들어가지 않음"}</p>${aiBar()}${r?"</section>":""}`); }
+  /* 한 화면에 모두 두고 한 줄씩 펼침. 첫 줄은 펼쳐 둠 */
+  let first=true; const row=(big,label,html)=>{ const o=first?" open":""; first=false; return `<details class="rw"${o}><summary>${big?`<b class="num">${esc(big)}</b>`:""}<span>${esc(label)}</span></summary><div>${html}</div></details>`; }, tipH=f=> f.tips&&f.tips.length ? `<h3>대신 해 볼 것</h3><ul>${f.tips.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>` : "",
+    body=f=>`<p>${esc(f.text)}</p>${jumpH(f.times)}${f.situ?situH(f.situ):tipH(f)}`, sec=(t,xs,h)=> xs.length ? `<section class="tp"><h2>${t}</h2>${xs.map(h).join("")}</section>` : "";
+  { const n=RV.repeat.length+RV.talk.length+RV.fix.length+RV.good.length;
+    if(n) add("fb",String(n),"피드백",()=>{ first=true; return sec("되풀이된 것",RV.repeat,f=>row(f.big,f.label,body(f)))+sec("장면에서 나온 것",RV.talk,f=>row("",firstLine(f.text),body(f)))+sec("고칠 점",RV.fix,f=>row(f.big,f.label,body(f)))+sec("잘한 점",RV.good,f=>row(f.big,f.label,body(f)))+([...RV.repeat,...RV.talk].some(f=>f.tips&&f.tips.length)?`<p class="mut src">"대신 해 볼 것"의 일부는 풋시즈 핸드북(Maj)과 SuperCombo Wiki에서 옮김</p>`:""); }); }
+  let refs=0, refH=[];
+  if(RV.note.length){ refs+=RV.note.length; refH.push(()=>`<h2>참고 수치</h2><div class="grid2">${RV.note.map(f=>`<div><h3>${esc(f.label)} <span class="num">${esc(f.big)}</span></h3><p>${esc(f.text)}</p>${jumpH(f.times)}</div>`).join("")}</div>`); }
+  if(GUIDES){ const mc=meCh(), oc=opCh(), li=g=>`<li>${esc(g.t)} ${g.src.url ? `<a class="mut src" href="${esc(g.src.url)}" target="_blank" rel="noopener">${esc(g.src.by)}</a>` : `<span class="mut src">${esc(g.src.by)}</span>`}</li>`, secs=[[`내 캐릭터 (${KO_CH[mc]||mc})`,(GUIDES[mc]||[]).filter(g=>!g.vs)],[`상대 캐릭터 (${KO_CH[oc]||oc}) 대처`,(GUIDES[oc]||[]).filter(g=>g.vs)],["캐릭터 공통",GUIDES._||[]]].filter(x=>x[1].length);
+    if(secs.length){ refs+=secs.reduce((a,x)=>a+x[1].length,0); refH.push(()=>`<section class="tp"><h2>공략 메모</h2>${secs.map(([n,G])=>`<h3>${esc(n)}</h3><ul>${G.map(li).join("")}</ul>`).join("")}<p class="mut src">공략 글(note.com 등)의 요지를 새로 쓴 것. 이름을 누르면 원문이 열림</p></section>`); } }
+  if(refs) add("ref",String(refs),"참고",()=>refH.map(h=>h()).join(""));
   return L; }
 const narrow=matchMedia("(max-width:980px)");
 /* 좁은 화면: 고른 줄 바로 밑. 넓은 화면: 프레임 뷰어 아래 */
 function placeDetail(){ const d=$("detail"), row= narrow.matches && S ? $("pane-"+tab).querySelector(".it[aria-current=true]") : null; if(row){ if(row.nextSibling!==d) row.after(d); } else if(d.parentNode!==$("home")) $("home").appendChild(d); }
-function listRv(){ const p=$("pane-rv"), top=p.scrollTop; if(p.contains($("detail"))) $("home").appendChild($("detail")); let g="";
-  p.innerHTML= RI.map(x=>{ const h= x.g!==g ? `<h2 class="rv-h">${esc(g=x.g)}</h2>` : ""; return h+`<button type="button" class="it" data-r="${x.id}"><span class="tx">${esc(x.label)}</span><b class="num">${esc(x.big)}</b></button>`; }).join("") || '<p class="none">횟수가 적어 경향으로 볼 만한 것이 없음. 라운드를 더 담은 영상이면 채워짐</p>'; p.scrollTop=top; }
+function listRv(){ const p=$("pane-rv"), top=p.scrollTop; if(p.contains($("detail"))) $("home").appendChild($("detail")); 
+  p.innerHTML= RI.map(x=>{ return `<button type="button" class="it" data-r="${x.id}"><span class="tx">${esc(x.label)}</span><b class="num">${esc(x.big)}</b></button>`; }).join("") || '<p class="none">횟수가 적어 경향으로 볼 만한 것이 없음. 라운드를 더 담은 영상이면 채워짐</p>'; p.scrollTop=top; }
 function askCount(){ const b=$("pane-rv").querySelector("[data-r=ask] b"); if(b) b.textContent=`${RV.ask.length-askLeft()}/${RV.ask.length} 답함`; }
 function refreshRv(){ RI=reviewItems(); listRv(); if(tab==="rv" && !/^ai/.test(rvSel)) { markSel(); placeDetail(); } else if(tab==="rv") showDetail(); }
 function markSel(){ document.querySelectorAll(".it").forEach(b=>b.setAttribute("aria-current", b.dataset.i!==undefined ? +b.dataset.i===curEv : b.dataset.r===rvSel)); }
 function showDetail(){ const d=$("detail"); if(!S){ d.innerHTML=""; placeDetail(); return; }
-  if(tab==="rv"){ if(!RI.some(x=>x.id===rvSel)) rvSel=((aiState().res && RI.find(x=>x.id==="ai")) || RI.find(x=>/^[ptxg]\d/.test(x.id)) || RI[0] || {id:""}).id;
+  if(tab==="rv"){ if(!RI.some(x=>x.id===rvSel)) rvSel=((aiState().res && RI.find(x=>x.id==="ai")) || RI.find(x=>x.id==="fb") || RI[0] || {id:""}).id;
     const it=RI.find(x=>x.id===rvSel); d.innerHTML= it ? it.html() : ""; }
   else { const ev=E[curEv]; if(!ev) d.innerHTML= E.length ? `<p class="mut">장면을 누르면 그 순간의 프레임과 설명이 여기에 나옴</p>` : "";
     else { const v=ev.view, G=GR[ev.grade];
