@@ -1898,7 +1898,10 @@ function review(S, me, meCh, opCh, fastest){
   }
   let whyTxt=()=>"";
   const CTX={aaLate:"대공이 늦어 헛치고 맞음", aaMiss:"대공을 냈지만 닿지 않고 맞음", okiMeatyWhiff:"넘어뜨린 뒤 깔아둔 기술이 헛치고 맞음", okiThrowWhiff:"넘어뜨린 뒤 낸 잡기가 헛치고 맞음", wakeRevBlocked:"일어날 때 낸 무적기가 막히고 맞음", revBlocked:"무적기가 막히고 맞음",
-    whiffNeutral:"기술을 헛치고 그 경직에 맞음", parryThrown:"패리를 하다 잡힘", wakeThrown:"일어날 때 가드하다 잡힘", blockThrown:"상대 기술 바로 뒤에 가드하다 잡힘", neutralThrown:"서 있거나 가드하다 잡힘", slowAfterBlock:"경직이 풀린 뒤 느린 버튼을 내서 먼저 맞음", lateAfterBlock:"경직이 풀린 뒤 버튼을 늦게 눌러 먼저 맞음", trapAfterBlock:"상대가 유리한 순간에 버튼을 눌러 맞음", shotClash:"상대 장풍에 버튼을 내밀다 맞음", wakePress:"일어나며 버튼을 눌렀다 상대 깔아두기에 맞음", openShot:"가만히 있다 장풍에 맞음", openRush:"다가오는 상대를 가드하지 않고 맞음", openAfterBlock:"상대 공격 사이에 가드를 풀었다 맞음", openAfterMine:"내 기술이 끝난 뒤 가드하지 않고 맞음"};
+    whiffNeutral:"기술을 헛치고 그 경직에 맞음", parryThrown:"패리를 하다 잡힘", wakeThrown:"일어날 때 가드하다 잡힘", blockThrown:"상대 기술 바로 뒤에 가드하다 잡힘", neutralThrown:"서 있거나 가드하다 잡힘", slowAfterBlock:"경직이 풀린 뒤 느린 버튼을 내서 먼저 맞음", lateAfterBlock:"경직이 풀린 뒤 버튼을 늦게 눌러 먼저 맞음", trapAfterBlock:"상대가 유리한 순간에 버튼을 눌러 맞음", shotClash:"상대 장풍에 버튼을 내밀다 맞음", wakePress:"일어나며 버튼을 눌렀다 상대 깔아두기에 맞음", openShot:"가만히 있다 장풍에 맞음", openRush:"다가오는 상대를 가드하지 않고 맞음", openAfterBlock:"상대 공격 사이에 가드를 풀었다 맞음", openAfterMine:"내 기술이 끝난 뒤 가드하지 않고 맞음",
+    clashAir:"점프해 오는 상대에게 대공이 아닌 버튼을 내밀다 맞음", jumpOki:"넘어뜨린 뒤 점프로 들어가다 맞음", jumpOkiRev:"넘어뜨린 뒤 점프로 들어가다 상대 무적기에 맞음", jumpOutStun:"막거나 일어난 뒤 바로 점프하다 맞음", jumpAfterMine:"내 기술 뒤 바로 점프하다 맞음", jumpOpWait:"상대가 기다리는데 점프했다가 대공에 맞음",
+    lowWake:"일어난 뒤 서서 막다 하단에 맞음", lowMix:"막는 중에 서서 막다 하단에 맞음", lowPoke:"떨어져 서 있다가 하단 견제에 맞음", lowRush:"드라이브 러시 하단에 서서 막다 맞음", overMix:"앉아 막다 중단에 맞음",
+    backdashHit:"백대시하다 맞음", dashOki:"넘어뜨린 뒤 대시로 다가가다 맞음", dashOutStun:"막거나 일어난 뒤 바로 대시하다 맞음", dashIn:"앞대시로 들어가다 맞음", shotJumped:"장풍을 읽혀 상대가 뛰어넘어 옴", airLost:"공중에서 상대 점프 공격에 짐", shotThrough:"장풍을 상대가 기술로 뚫고 들어옴"};
   const ctxTxt=k=>CTX[k]||whyTxt(k)||"무엇을 하던 중인지 읽지 못함", dmgOf=B=>B.reduce((a,b)=>a+b.dmg,0);
   const ctxSum=L=>{ const m=new Map(); for(const b of L){ const k=b.ctx||b.why; m.set(k,[...(m.get(k)||[]),b]); } return [...m.entries()].sort((x,y)=>(x[0]==="unknown")-(y[0]==="unknown") || y[1].length-x[1].length || dmgOf(y[1])-dmgOf(x[1])); };
   const ctxLine=L=>ctxSum(L).map(([k,B])=>{ const ks=[...new Set(B.map(b=>b.k).filter(Boolean))]; return `${ctxTxt(k)} ${B.length}번 (${B.map(b=>fmtS(b.t)).join(", ")}${ks.length?`, 내 ${ks.slice(0,2).join(" · ")}`:""})`; }).join(" / ");
@@ -1999,6 +2002,30 @@ function review(S, me, meCh, opCh, fastest){
         if(PR && tg.includes("shot")){ b.ctx="shotClash"; continue; }      // 기본기는 장풍을 지우지 못함
         if(PR && sitNear("wake",b.t,-0.3,1.2)){ const sm=sg.seq[me], p= b._my ? b._my.start : b._tap ? sg.v.findIndex(f=>f>=b._tap.f) : s; let e=Math.max(0,p); while(e>0 && p-e<20 && (sm[e-1]===IDLE || sm[e-1]===GRAY)) e--;
           if(e>0 && sm[e-1]===STUN && sits.some(x=>x.sit==="wake" && Math.abs(sg.T(e)-x.t)<=0.1)){ b.ctx="wakePress"; continue; } }      // 다운에서 풀린 바로 뒤에 누른 것만. 깔아두기를 막고 나서 누른 것은 아래 '막은 뒤'로 감
+        if(PR && tg.includes("air")){ b.ctx="clashAir"; continue; }      // 점프해 오는 상대에게 대공이 아닌 버튼을 내밂
+        { const sm=sg.seq[me], prevOf=i=>{ let k=i-1, w=0; while(k>0 && sm[k]===IDLE && w<4){ k--; w++; } return k>=0 && w<4 ? sm[k] : -1; };      // 그 동작 바로 앞(4F 안)에 내가 하던 것
+          // 점프했다가 맞음: 넘어뜨린 뒤 뛰었는지, 막거나 일어난 뒤 바로 뛰었는지, 내 기술 뒤 바로 뛰었는지, 상대가 기다리는데 뛰었는지
+          if(["jumped","landed","takeoff"].includes(b.why) && b.air){ const j=s-b.air, pv=prevOf(j);
+            if(sitNear("oki",b.t,0,2.0)){ b.ctx= tg.includes("rev") ? "jumpOkiRev" : "jumpOki"; continue; }
+            if(pv===STUN){ b.ctx="jumpOutStun"; continue; }
+            if(pv===RECOVERY){ b.ctx="jumpAfterMine"; continue; }
+            let idle=0; for(let k=j;k>=Math.max(0,j-20) && sg.seq[op][k]===IDLE;k--) idle++;
+            if(b.why==="jumped" && (idle>=20 || idle===j+1)){ b.ctx="jumpOpWait"; continue; } }      // 뛴 순간 상대가 아무것도 안 하고 있었음. 미터는 둘 다 쉬면 그려지지 않아, 내 점프에서 구간이 시작됐으면 그 전까지 둘 다 쉬던 것
+          if(b.why==="jumpedAir"){ b.ctx="airLost"; continue; }
+          // 서서 막다 하단·앉아 막다 중단: 막는 중(연계 사이)이었는지, 일어난 뒤였는지, 떨어져 기다리던 중이었는지
+          if(b.why==="low" || b.why==="over"){ let st=false; for(let k=s-1;k>=Math.max(0,s-25);k--) if(sm[k]===STUN){ st=true; break; }
+            if(sitNear("wake",b.t,-0.2,1.2)){ b.ctx= b.why==="low" ? "lowWake" : "overMix"; continue; }
+            if(st){ b.ctx= b.why==="low" ? "lowMix" : "overMix"; continue; }
+            if(b.why==="low"){ b.ctx= tg.includes("rush") ? "lowRush" : "lowPoke"; continue; } }
+          // 움직이다 맞음: 백대시였는지, 넘어뜨린 뒤 대시로 다가가던 중이었는지, 막거나 일어난 뒤 바로 대시했는지
+          if(b.why==="moving"){ let j=s; while(j>0 && sm[j-1]===CYAN) j--; let dir=0;
+            if(S.IN) for(let f=sg.v[j]+1;f>=Math.max(0,sg.v[j]-8);f--){ const d=S.IN[me][f]&15; if(!d) continue; const r=relDir(S,me,f,d); if(r===4 || r===6){ dir=r; break; } }
+            if(dir===4){ b.ctx="backdashHit"; continue; }
+            if(sitNear("oki",b.t,0,1.5)){ b.ctx="dashOki"; continue; }
+            if(prevOf(j)===STUN){ b.ctx="dashOutStun"; continue; }
+            if(dir===6){ b.ctx="dashIn"; continue; } }
+          // 장풍 쏘고 맞음: 상대가 뛰어넘어 왔는지, 기술로 뚫고 왔는지
+          if(b.why==="shot" && b.by){ b.ctx= tg.includes("air") ? "shotJumped" : "shotThrough"; continue; } }
         // 가드하지 않고 맞음: 장풍인지, 다가오는 상대인지, 상대 공격 사이였는지, 내 기술이 끝난 뒤였는지
         if(b.why==="open" && og && !sitNear("wake",b.t,-0.3,1.2)){ const sm=sg.seq[me], so=sg.seq[op];
           if(tg.includes("shot")){ b.ctx="openShot"; continue; }
@@ -2142,7 +2169,7 @@ function review(S, me, meCh, opCh, fastest){
     // 뛰었다가 떨어짐: 뛴 횟수와 견주어 적음
     { const L=allHits.filter(b=>/^jumped/.test(b.why)), N=Math.max(myJumps.length,L.length), sum=L.reduce((a,b)=>a+b.dmg,0), hit=used.filter(u=>u.air && !u.drive && (u.r==="hit"||u.r==="block")).length;
       if(L.length>=3){ const ks=new Map(); for(const b of L) if(b.by) ks.set(b.by,(ks.get(b.by)||0)+1); const often=pct(L.length,N)>=0.3 && L.length>=hit, shot=(FD[meCh]||[]).find(m=>m.pj && !isAir(m) && typeOf(m)==="special"), tip=(CHTIP[meCh]||{}).jump;
-        put(L.length+sum/2000+2, L.length, N, "점프했다가 떨어짐", [`점프 ${N}번 중 ${L.length}번을 공중에서 맞음`, [...ks.entries()].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`상대 ${k} ${n}번`).join(", "), `합계 ${sum} 대미지`, `점프 공격이 맞거나 가드된 것 ${hit}번`, often ? "상대가 점프를 보고 떨어뜨리는 중" : ""].filter(Boolean).join(" · "), L.map(b=>b.t), {kind:"jump", n:L.length, of:N, often, hit},
+        put(L.length+sum/2000+2, L.length, N, "점프했다가 떨어짐", [`점프 ${N}번 중 ${L.length}번을 공중에서 맞음`, [...ks.entries()].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`상대 ${k} ${n}번`).join(", "), `합계 ${sum} 대미지`, `점프 공격이 맞거나 가드된 것 ${hit}번`, often ? "상대가 점프를 보고 떨어뜨리는 중" : "", ctxSum(L).some(([k])=>CTX[k]) ? ctxLine(L) : ""].filter(Boolean).join(" · "), L.map(b=>b.t), {kind:"jump", n:L.length, of:N, often, hit, ...ctxAsk(L)},
           [...(often ? [`점프 횟수를 줄이고 걷기·대시·생러시${shot?"·장풍 뒤 따라가기":""}로 접근하기. 상대가 지상을 보느라 대공이 늦어지면 그때 다시 뛰기`] : []), HB.jump, HB.e15, ...(tip?[tip]:[])]); } }
     // 상대의 같은 기술에 맞음. 직전에 같은 기술을 먼저 보여 줬으면 그것도 적음
     { const by=new Map(); for(const b of allHits) if(b.by && !/^jumped/.test(b.why) && !/ 또는 |추정/.test(b.by)) by.set(b.by,[...(by.get(b.by)||[]),b]);
