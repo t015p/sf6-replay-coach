@@ -1647,13 +1647,22 @@ function review(S, me, meCh, opCh, fastest){
       const first=e=>{ const x=nextAct(e), f=sg.v[Math.min(n-1,e)];
         if(x.a==="press") return kindOf(x.g); if(x.a==="hitHolding") return {a:"맞음"}; if(x.a==="hold") return {a:"가드·대기"};
         let up=false, back=0, fw=0; if(S.IN) for(let k=f;k<=Math.min(S.IN[me].length-1,f+14);k++){ const d=S.IN[me][k]&15; if(!d) continue; const r=relDir(S,me,k,d); if(r>=7) up=true; else if(r===4) back++; else if(r===6) fw++; } return {a: up ? "점프" : back>fw ? "백대시" : fw>back ? "앞대시" : "이동"}; };
+      // 넘어뜨린 뒤 공격을 겹치지 않았을 때: 넘어뜨린 기술이 끝난 뒤부터 상대가 일어난 직후까지 내가 어떻게 움직였는지. 미터의 이동 칸(대시·점프)을 먼저 보고, 없으면 걷기 입력을 셈
+      const okiMove=(l,e)=>{ const g0=mg.filter(x=>x.s>=0 && x.s<=l).sort((a,b)=>b.s-a.s)[0], lo=Math.max(g0 ? g0.end : l, e-60), hi=Math.min(n-1,e+8);
+        let cy=-1; for(let k=lo;k<=hi;k++) if(sm[k]===CYAN && (k===lo || sm[k-1]!==CYAN)) cy=k;
+        if(cy>=0){ if(jumpDir(sg,cy)>=7) return {a:"점프"}; let fw=0, bk=0; if(S.IN) for(let f=Math.max(0,sg.v[cy]-12);f<=Math.min(S.IN[me].length-1,sg.v[cy]+2);f++){ const d=S.IN[me][f]&15; if(!d) continue; const r=relDir(S,me,f,d); if(r===6) fw++; else if(r===4) bk++; }
+          return {a: bk>fw ? "백대시" : "앞대시"}; }
+        if(!S.IN) return {a:"공격 안 함"};
+        let fw=0, bk=0; for(let f=sg.v[lo];f<=Math.min(S.IN[me].length-1,sg.v[hi]);f++){ const d=S.IN[me][f]&15; if(!d) continue; const r=relDir(S,me,f,d); if(r===6||r===9) fw++; else if(r===4||r===1) bk++; }
+        return {a: fw>=10 && fw>bk ? "앞으로 걷기" : bk>=10 ? "뒤로 걷기" : "가드·대기"}; };
       for(const [c,s,e] of runsMk(sm,sg.mk[me])){ if(c!==STUN || e>=n) continue; const hs=og.filter(g=>g.s>=s && g.s<e), d=drop(me,s,e-1);
         if(S.H[me][Math.min(S.H[me].length-1,sg.v[e]+90)]<=0.005) continue;
         if(d>0.008){ const l=hs.filter(g=>g.out==="hit").map(g=>g.s).sort((a,b)=>b-a)[0]; if(l!==undefined && e-l>=55 && !so.slice(l,e).includes(GRAY)) add("wake",e,first(e)); }      // 마지막으로 맞고 55F 넘게 못 움직였으면 쓰러진 것
         else if(hs.some(g=>g.out==="block") && sm[e]!==STUN && !revCut(S,me,sg.b0+e)) add("block",e,first(e)); }
       for(const [c,s,e] of runsMk(so,sg.mk[op])){ if(c!==STUN || e>=n || drop(op,s,e-1)<=0.008) continue; const l=mg.filter(g=>g.s>=s && g.s<e && g.out==="hit").map(g=>g.s).sort((a,b)=>b-a)[0];
         if(l===undefined || e-l<55 || sm.slice(l,e).includes(GRAY) || S.H[op][Math.min(S.H[op].length-1,sg.v[e]+90)]<=0.005) continue;
-        const g=mg.find(x=>x.start>l && (x.active>=0 ? x.active>=e-1 && x.active<e+20 : x.start>=e-12 && x.start<e+12)), k=kindOf(g); add("oki",e, k || {a:"공격 안 함"}); } }
+        const g=mg.find(x=>x.start>l && (x.active>=0 ? x.active>=e-1 && x.active<e+20 : x.start>=e-12 && x.start<e+12)), k=kindOf(g);
+        add("oki",e, k ? (inAir(meCh,g) ? {a:"점프", k:k.k||""} : k) : okiMove(l,e)); } }
     // 늦은 셋업: 넘어뜨린 뒤 쉬는 바람에, 상대의 가장 빠른 기본기가 먼저 닿는 빈틈이 생긴 자리. 안 쉬었으면 막혔을 때만 적음 (점프 공격은 빈틈을 재는 법이 달라 뺌)
     if(S.IN && opCh) for(const [c,s,e] of runsOf(so)){
       if(c!==STUN || e>=n || drop(op,s,e)<=0.008) continue;
@@ -1888,6 +1897,12 @@ function review(S, me, meCh, opCh, fastest){
       note.push({big:`SA${c.saU}`, label:`${fmtS(c.t)} SA 사용`, text:`콤보 마무리에 SA${c.saU}을 썼고 끝나지는 않음 (콤보 약 ${c.dmg}${c.hpBad?"":`, 남은 체력 약 ${Math.round(Math.max(0,c.hp0-c.dmg))}`}) · 콤보 마무리로 쓰면 보정이 걸려 SA3도 약 2000만 더해짐 · 끝낼 때가 아니면 확반이나 단발로 쓸 때 값이 2~3배 (shima35의 기대값 정리 기준)`, times:[c.t]}); }
   }
   let whyTxt=()=>"";
+  const CTX={aaLate:"대공이 늦어 헛치고 맞음", aaMiss:"대공을 냈지만 닿지 않고 맞음", okiMeatyWhiff:"넘어뜨린 뒤 깔아둔 기술이 헛치고 맞음", okiThrowWhiff:"넘어뜨린 뒤 낸 잡기가 헛치고 맞음", wakeRevBlocked:"일어날 때 낸 무적기가 막히고 맞음", revBlocked:"무적기가 막히고 맞음",
+    whiffNeutral:"기술을 헛치고 그 경직에 맞음", parryThrown:"패리를 하다 잡힘", wakeThrown:"일어날 때 가드하다 잡힘", blockThrown:"상대 기술 바로 뒤에 가드하다 잡힘", neutralThrown:"서 있거나 가드하다 잡힘"};
+  const ctxTxt=k=>CTX[k]||whyTxt(k)||"무엇을 하던 중인지 읽지 못함", dmgOf=B=>B.reduce((a,b)=>a+b.dmg,0);
+  const ctxSum=L=>{ const m=new Map(); for(const b of L){ const k=b.ctx||b.why; m.set(k,[...(m.get(k)||[]),b]); } return [...m.entries()].sort((x,y)=>(x[0]==="unknown")-(y[0]==="unknown") || y[1].length-x[1].length || dmgOf(y[1])-dmgOf(x[1])); };
+  const ctxLine=L=>ctxSum(L).map(([k,B])=>{ const ks=[...new Set(B.map(b=>b.k).filter(Boolean))]; return `${ctxTxt(k)} ${B.length}번 (${B.map(b=>fmtS(b.t)).join(", ")}${ks.length?`, 내 ${ks.slice(0,2).join(" · ")}`:""})`; }).join(" / ");
+  const ctxAsk=L=>{ const c=ctxSum(L).filter(([k])=>k!=="unknown"); const r=c.filter(x=>x[1].length>=2).slice(0,3); return {ctx: r.length ? r[0][0] : "", cn: r.length ? r[0][1].length : 0, ctxs: r.map(([k,B])=>[k,B.length])}; };      // 두 번 이상 되풀이된 맥락만 조언함. 한 번씩이면 맥락 목록만 보여 줌      // 가장 많은 맥락과, 두 번 이상 나온 다른 맥락 둘까지
   // 크게 맞은 콤보: 첫 타가 닿던 순간 내 미터 칸이 무엇이었는지로 이유를 가름. 읽지 못한 것은 모름으로 셈
   if(S.CMB){ const BIG=2000; allOp.sort((a,b)=>a.fS-b.fS);
     const cmdName=(ch,g)=>{ let q= ch ? nameMove(ch,gdescOf(g)) : []; const fail=q.failed;
@@ -1920,7 +1935,7 @@ function review(S, me, meCh, opCh, fastest){
       if(s<1) return;
       const hf=sg.v[s], on=cmdName(opCh,g), grab= isThrowMove(opCh,g) || (on.q.length>0 && on.q.every(m=>m.lv==="T"))
         || (!on.q.length && g.active>=0 && !g.gray && c.f0-hf>=20 && shown(hf,c.f0));      // 이름을 못 찾았어도, 암전 없이 닿자마자 상대가 연출로 들어가고 대미지가 늦게 뜨면 커맨드 잡기
-      b.t=sg.T(s); b.by=on.k; b.tg=mvTags(opCh,gdescOf(g),on.q);
+      b.t=sg.T(s); b.by=on.k; b.tg=mvTags(opCh,gdescOf(g),on.q); b._sg=sg; b._s=s;
       { const pv=[...allOp].reverse().find(x=>x.fS<o.fS && !x.g.chain && x.g!==g); if(pv && o.fS-pv.fS<=120 && !g.chain){ const q=cmdName(opCh,pv.g); if(q.q.length===1 && cmdOf(q.q[0])!=="MPMK") b.pre=q.k; } }      // 맞기 직전 2초 안에 상대가 내민 기술
       for(let i=tlAt(hf);i>0 && S.tl[i].f===hf;i--) if(S.tl[i][mk]===STUN && (S.tl[i-1][mk]!==STUN || S.tl[i-1].f!==hf)){ b.from=i; break; }      // 암전 뒤에는 여러 칸이 같은 시각이라, 카드가 가리킬 칸을 따로 적어 둠
       let last=sm[s-1], my=[...mg].reverse().find(x=>x.start<s && x.end>=s-1);
@@ -1960,6 +1975,22 @@ function review(S, me, meCh, opCh, fastest){
       if(grab){ b.why="grabbed"; return; }
       let w=0; while(w<=4 && my.start-1-w>0 && sm[my.start-1-w]===IDLE) w++;
       b.why= my.start-1-w>=0 && sm[my.start-1-w]===STUN && g.start<my.start ? "pressed" : "clash"; });
+    // 맞게 된 맥락: '무엇에 맞았나'가 아니라 '왜 그 틈이 생겼나'. 늦은 대공, 넘어뜨린 뒤 헛친 깔아두기·잡기, 일어날 때·막은 뒤 가드하다 잡힘, 막힌 무적기 등
+    { const sitNear=(sit,t,a,b)=>sits.some(x=>x.sit===sit && t-x.t>=a && t-x.t<=b);
+      const opJumpAt=(sg,k)=>{ if(k<0 || k>=sg.n) return false; if(sg.groups[op].some(x=>x.start<=k && x.end>=k && inAir(opCh,x))) return true; if(sg.seq[op][k]!==CYAN) return false;
+        let a=k; while(a>0 && sg.seq[op][a-1]===CYAN) a--; let b=k; while(b+1<sg.n && sg.seq[op][b+1]===CYAN) b++;
+        if(S.IN){ for(let f=sg.v[a]+1;f>=Math.max(0,sg.v[a]-7);f--){ const d=S.IN[op][f]&15; if(d>=7) return true; } return false; }
+        return b-a>=30; };      // 대시도 이동 칸이라, 위를 넣었는지(없으면 길이)로 점프만 고름
+      for(const b of allHits){ b.ctx=b.why; const sg=b._sg, s=b._s; if(!sg) continue; const mg=sg.groups[me];
+        const my=[...mg].reverse().find(x=>x.start<s && x.end>=s-1) || [...mg].reverse().find(x=>x.start<s && x.end>=s-14);
+        const W=["whiffed","shimmied","punished"].includes(b.why), tags= my && meCh ? mvTags(meCh,gdescOf(my)) : [];
+        if(W && my && !isThrowMove(meCh,my)){ let air=false; for(let k=Math.max(0,my.start-30);k<=my.start+1;k++) if(opJumpAt(sg,k)){ air=true; break; }
+          if(air){ const a= my.active>=0 ? my.active : my.start+6; b.ctx= opJumpAt(sg,a) ? "aaMiss" : "aaLate"; continue; } }
+        if(W && my && sitNear("oki",b.t,-0.4,1.8)){ if(b.why!=="punished"){ b.ctx= isThrowMove(meCh,my) ? "okiThrowWhiff" : "okiMeatyWhiff"; continue; } }
+        if(b.why==="punished" && tags.includes("rev")){ b.ctx= sitNear("wake",b.t,-0.2,1.2) ? "wakeRevBlocked" : "revBlocked"; continue; }
+        if(b.why==="whiffed") { b.ctx="whiffNeutral"; continue; }
+        if(b.why==="parryThrow"){ b.ctx="parryThrown"; continue; }
+        if(b.why==="thrown"){ b.ctx= sitNear("wake",b.t,-0.2,1.0) ? "wakeThrown" : sitNear("block",b.t,-0.2,0.7) || b.pre ? "blockThrown" : "neutralThrown"; continue; } } }
     if(allHits.length){ const SEEN=["open","moving","low","over"], WHY=[["shimmied","상대 쉬미에 걸려 잡기를 헛치고 맞음"],["whiffed","기술을 헛치고 그 경직에 맞음"],["jumpWhiff","점프 공격을 헛치고 착지에 맞음"],["stance","반격기를 냈는데 상대가 때리지 않아, 그 경직에 맞음"],["recover","기술을 낸 뒤 경직에 맞음"],["parryThrow","패리를 하다 잡힘"],["punished","기술이 막히고 확반당함"],["armored","버튼을 내민 사이 상대 임팩트에 맞음"],["counterDI","임팩트를 냈다가 맞임팩에 맞음"],["pressed","경직이 풀리자마자 버튼을 누르다 먼저 나온 기술에 맞음"],["clash","버튼을 내밀다 상대 기술에 먼저 맞음"],["jumped","점프했다가 대공에 맞음"],["jumpedAir","점프했다가 공중에서 짐"],["takeoff","뛰려는 순간 맞음"],["landed","점프하고 착지하는 순간 맞음"],["moving","대시나 이동기로 움직이던 중에 맞음"],["open","가드하지 않고 있다가 맞음"],["grabbed","버튼을 누르다 잡힘"],["low","서서 막다가 하단에 맞음"],["over","앉아서 막다가 중단에 맞음"],["back","뒤를 당기고 있었지만 막지 못하고 맞음"],["side","방향키를 누르고 있다가 맞음 (좌우를 확인하지 못해 가드였는지는 모름)"],["shot","장풍을 쏘고 움직일 수 있게 되기 전에 맞음"],["superRec","SA를 쓰고 그 경직에 맞음"],["woke","경직이 풀리는 순간 맞음"],["thrown","잡기에 맞음"]];
       whyTxt=k=>(WHY.find(w=>w[0]===k)||[])[1];
       for(const b of bigHits) b.txt=whyTxt(b.why);
@@ -2070,14 +2101,14 @@ function review(S, me, meCh, opCh, fastest){
         if((sit==="oki" && xs.length<4) || (top[0]==="가드·대기" && (sit==="block" || top[1].length<4 || pct(top[1].length,xs.length)<0.8))) return true;      // 막고 나서 참는 것은 당연한 선택이고, 넘어뜨린 뒤 쉰 것은 '다운 후 깔아두기'에 이미 있어 셈에서 뺌. 일어날 때 거의 늘 가드만 한 것은 상대가 잡기로 노릴 수 있어 적음
         const [a,L]=top, ks=new Map(); for(const x of L) if(x.k) ks.set(x.k,(ks.get(x.k)||0)+1); const k1=[...ks.entries()].sort((x,y)=>y[1]-x[1])[0], got=L.filter(x=>hurt(x.f,40)).length, rest=[...cnt.entries()].filter(x=>x[0]!==a).sort((x,y)=>y[1].length-x[1].length).map(([q,v])=>`${q==="버튼" && sit==="oki" ? "타격" : q} ${v.length}`).join(" · ");
         const name= a==="버튼" ? (sit==="oki"?"타격":"버튼 누르기") : a;
-        put(L.length+(got>=2?2:0), L.length, xs.length, `${where}${SIT[sit]}: ${name}`, [`${where}${sit==="oki"?"상대를 넘어뜨리고 공격한":SIT[sit]} ${xs.length}번 중 ${L.length}번이 ${name}`, k1 && k1[1]>=2 ? `${k1[1]===L.length?"모두":`그중 ${k1[1]}번은`} ${k1[0]}` : "", rest?`그 외 ${rest}`:"", sit!=="oki" && got ? `${name} 뒤 40F 안에 ${got}번 맞음` : ""].filter(Boolean).join(" · "), L.map(x=>x.t), {kind:"sit", sit, a, n:L.length, of:xs.length, where, name, got, k:k1 && k1[1]>=2 ? k1[0] : ""}); return true; };
+        put(L.length+(got>=2?2:0), L.length, xs.length, `${where}${SIT[sit]}: ${name}`, [`${where}${SIT[sit]} ${xs.length}번 중 ${L.length}번이 ${name}`, k1 && k1[1]>=2 ? `${k1[1]===L.length?"모두":`그중 ${k1[1]}번은`} ${k1[0]}` : "", rest?`그 외 ${rest}`:"", sit!=="oki" && got ? `${name} 뒤 40F 안에 ${got}번 맞음` : ""].filter(Boolean).join(" · "), L.map(x=>x.t), {kind:"sit", sit, a, n:L.length, of:xs.length, where, name, got, k:k1 && k1[1]>=2 ? k1[0] : ""}); return true; };
       const w=all.filter(x=>x.wall===true), m=all.filter(x=>x.wall===false);
       if(!tell(all,"")){ tell(w,sit==="oki"?"상대가 벽 근처일 때, ":"벽 근처에서 "); tell(m,"벽에서 떨어진 곳에서 "); } }      // 전체로는 안 쏠려도 구석에서만 쏠릴 수 있음
     // 같은 이유로 맞음. 2000 이상은 '크게 맞은 콤보'에 이미 있으니 작은 것까지 합쳐 새로 드러난 것만
     { const by=new Map(); for(const b of allHits){ if(["unknown","woke","jumped","jumpedAir"].includes(b.why)) continue; by.set(b.why,[...(by.get(b.why)||[]),b]); }
       for(const [w,L] of by){ if(L.length<3 || L.every(b=>bigHits.includes(b))) continue; const ks=new Map(); for(const b of L) if(b.k) ks.set(b.k,(ks.get(b.k)||0)+1); const k1=[...ks.entries()].sort((x,y)=>y[1]-x[1])[0];
         if(w==="thrown" || (w==="clash" && L.length<5 && !(k1 && k1[1]>=3))) continue;      // 잡기는 아래 상대 기술 쪽에 적음. 서로 버튼을 내미는 싸움에서 몇 번 지는 것은 흔함
-        put(L.length+L.reduce((a,b)=>a+b.dmg,0)/2000, L.length, 0, whyTxt(w), [`합계 ${L.reduce((a,b)=>a+b.dmg,0)} 대미지`, k1 && k1[1]>=2 ? `${k1[1]===L.length?"모두":`그중 ${k1[1]}번은`} 내 ${k1[0]}` : ""].filter(Boolean).join(" · "), L.map(b=>b.t), {kind:"cause", why:w, n:L.length, k:k1 && k1[1]>=2 ? k1[0] : ""}); } }
+        put(L.length+L.reduce((a,b)=>a+b.dmg,0)/2000, L.length, 0, whyTxt(w), [`합계 ${L.reduce((a,b)=>a+b.dmg,0)} 대미지`, ctxSum(L).length>1 ? ctxLine(L) : k1 && k1[1]>=2 ? `${k1[1]===L.length?"모두":`그중 ${k1[1]}번은`} 내 ${k1[0]}` : ""].filter(Boolean).join(" · "), L.map(b=>b.t), {kind:"cause", why:w, n:L.length, k:k1 && k1[1]>=2 ? k1[0] : "", ...ctxAsk(L)}); } }
     // 뛰었다가 떨어짐: 뛴 횟수와 견주어 적음
     { const L=allHits.filter(b=>/^jumped/.test(b.why)), N=Math.max(myJumps.length,L.length), sum=L.reduce((a,b)=>a+b.dmg,0), hit=used.filter(u=>u.air && !u.drive && (u.r==="hit"||u.r==="block")).length;
       if(L.length>=3){ const ks=new Map(); for(const b of L) if(b.by) ks.set(b.by,(ks.get(b.by)||0)+1); const often=pct(L.length,N)>=0.3 && L.length>=hit, shot=(FD[meCh]||[]).find(m=>m.pj && !isAir(m) && typeOf(m)==="special"), tip=(CHTIP[meCh]||{}).jump;
@@ -2087,7 +2118,7 @@ function review(S, me, meCh, opCh, fastest){
     { const by=new Map(); for(const b of allHits) if(b.by && !/^jumped/.test(b.why) && !/ 또는 |추정/.test(b.by)) by.set(b.by,[...(by.get(b.by)||[]),b]);
       for(const [k,L] of by){ const sum=L.reduce((a,b)=>a+b.dmg,0), ps=new Map(); for(const b of L) if(b.pre) ps.set(b.pre,(ps.get(b.pre)||0)+1); const p1=[...ps.entries()].sort((x,y)=>y[1]-x[1])[0], lead1= p1 && p1[1]>=2 && pct(p1[1],L.length)>=0.6 && p1[0]!==k;
         if(L.length<3 && !(L.length===2 && sum>=4000 && lead1 && p1[1]===2)) continue;      // 두 번뿐이면 합계가 크고 앞선 기술까지 같을 때만
-        put(L.length+sum/2000, L.length, 0, `상대 ${k}에 맞음`, [`합계 ${sum} 대미지`, lead1 ? `${p1[1]===L.length?`${L.length}번 모두`:`그중 ${p1[1]}번은`} ${p1[0]} 바로 뒤` : "", L.map(b=>`${fmtS(b.t)} ${whyTxt(b.why)||"무엇을 하던 중인지 읽지 못함"}${b.k?` (내 ${b.k})`:""}`).join(", ")].filter(Boolean).join(" · "), L.map(b=>b.t), {kind:"by", k, n:L.length, pre:lead1?p1[0]:"", pn:lead1?p1[1]:0, thr:/^(잡기|360|720)|커잡/.test(k) || L.every(b=>["thrown","grabbed","parryThrow"].includes(b.why)), tg:L[0].tg||[], whys:L.map(b=>b.why)}); } }
+        put(L.length+sum/2000, L.length, 0, `상대 ${k}에 맞음`, [`합계 ${sum} 대미지`, lead1 ? `${p1[1]===L.length?`${L.length}번 모두`:`그중 ${p1[1]}번은`} ${p1[0]} 바로 뒤` : "", ctxLine(L)].filter(Boolean).join(" · "), L.map(b=>b.t), {kind:"by", k, n:L.length, ...ctxAsk(L), pre:lead1?p1[0]:"", pn:lead1?p1[1]:0, thr:/^(잡기|360|720)|커잡/.test(k) || L.every(b=>["thrown","grabbed","parryThrow"].includes(b.why)), tg:L[0].tg||[], whys:L.map(b=>b.why)}); } }
     // 내 장풍을 상대가 패리로 받음
     if(meCh && opCh){ const isP=x=>{ const q=nameMove(opCh,gdescOf(x.g)); return (q.length && q.every(m=>cmdOf(m)==="MPMK")) || (x.g.armorAll && !isDI(x.g) && x.g.inp && (x.g.inp.all&18)===18); }, ps=allOp.filter(isP), sh=allMy.filter(x=>!x.g.chain && isShot(meCh,x.g)), pr=sh.filter(x=>ps.some(p=>p.fS>=x.fS-20 && p.fS<=x.fS+60));
       if(pr.length>=3 && pct(pr.length,sh.length)>=0.4) { const thr=pr.filter(x=>allMy.some(y=>y.fS>x.fS && y.fS<=x.fS+90 && isThrowMove(meCh,y.g))).length;
@@ -2343,6 +2374,7 @@ function situPat(x){ const a=x.ask||{}, F=situBase(x.times[0]||0), mc=meCh(), ph
     F.guarding= W.length>0 && W.filter(w=>["open","low","over","back","side","woke","thrown"].includes(w)).length*2>=W.length; }
   else if(a.kind==="shot"){ F.thr=a.thr||0; ph.thr=a.thr||0; }
   else if(a.kind==="sa"){ F.st=a.st; ph.st=a.st; }
+  if(a.ctx){ F.ctx=a.ctx; ph.cn=a.cn; }      // 맞게 된 맥락. 맥락별 조언이 있으면 그것을 먼저 고름
   ph.n=F.n; ph.of=F.of; return F; }
 function situTalk(x){ const F=situBase((x.times||[])[0]||0); F.on="talk"; F.opm=[]; F.mym=[]; Object.assign(F,x.sk); F.rep=true; if(x.sk.k) F.ph.k=x.sk.k; if(x.sk.mine){ F.mym=tagsByName(meCh(),x.sk.mine); F.ph.mine=x.sk.mine; } F.ph.n=F.n; F.ph.of=F.of; return F; }
 /* when 맞추기. 값이 배열인 사실(opm, mym)은 적힌 태그가 모두 있어야 함("a|b"는 둘 중 하나, "!a"는 없어야 함). ">=3" 같은 비교, ["a","b"]는 그중 하나, "!a"는 그것이 아님 */
@@ -2357,22 +2389,26 @@ const situScore=w=>Object.entries(w).reduce((a,[k,v])=>a+(Array.isArray(v) && (k
 const situNt=k=>String(k||"").replace(/ \(추정\)$/,"").split(" 또는 ").map(x=>x.split(" ")[0]).filter(Boolean);      // "236HP (선슛) 또는 236MP (선슛)" → ["236HP","236MP"]
 /* 일반 조언(맞은 순간 하던 것까지 봄)과 캐릭터별 조언(id가 ch-)을 따로 고름. 캐릭터별 조언은 일반 조언 아래에 덧붙임(일반 조언이 없으면 그것만) */
 function situPick(F){ if(!SITU || !F) return null; const B={g:null,c:null}; F.opk=situNt(F.ph.k); F.myk=situNt(F.ph.mine); const any=anyRange(opCh(),F.ph.k); if(any) F.opm=[...(F.opm||[]),"anyrange"];
-  for(const e of SITU){ const sc=situScore(e.when), w=/^ch-/.test(e.id)?"c":"g", best=B[w]; if(best && sc<=best.sc) continue; if(!situOk(e.when,F)) continue; if(any && ![].concat(e.when.opm||[]).includes("anyrange") && RANGE_TXT.test(e.do+" "+(e.alt||[]).join(" "))) continue;
+  for(const e of SITU){ const sc=situScore(e.when)+(e.when.ctx?10:0), w=/^ch-/.test(e.id)?"c":"g", best=B[w]; if(best && sc<=best.sc) continue; if(!situOk(e.when,F)) continue; if(any && ![].concat(e.when.opm||[]).includes("anyrange") && RANGE_TXT.test(e.do+" "+(e.alt||[]).join(" "))) continue;
     let miss=false; const fill=v=>String(v).replace(/\{(\w+)\}/g,(m,k)=>{ const y=F.ph[k]; if(y===undefined || y===null || y==="") { miss=true; return ""; } return String(y); });
-    const o={id:e.id, sc, title:fill(e.title), do:fill(e.do), alt:(e.alt||[]).map(fill), drill: e.drill ? fill(e.drill) : "", src:e.src||null, who: e.when.me ? "me" : e.when.op ? "op" : ""}; if(!miss) B[w]=o; }
+    const o={id:e.id, sc, title:fill(e.title), do:fill(e.do), alt:(e.alt||[]).map(fill), drill: e.drill ? fill(e.drill) : "", src:e.src||null, who: e.when.me ? "me" : e.when.op ? "op" : "", ctx:e.when.ctx||""}; if(!miss) B[w]=o; }
   if(B.g && B.c) B.g.ch=B.c; return B.g || B.c; }
 function situAll(){ for(const ev of E) ev.situ= SITU ? situPick(situScene(ev)) : null;
-  for(const x of RV.repeat) x.situ= SITU && x.ask ? situPick(situPat(x)) : null;
+  for(const x of RV.repeat){ x.situ= SITU && x.ask ? situPick(situPat(x)) : null;
+    // 맥락이 여럿이면 두 번 이상 나온 다른 맥락마다 조언을 하나씩 더 붙임
+    if(x.situ && x.ask.ctxs && x.ask.ctxs.length>1) x.situ.more=x.ask.ctxs.slice(1).map(([c,cn])=>{ const F=situPat({...x, ask:{...x.ask, ctx:c, cn}}), r=situPick(F); return r && r.ctx===c && r.id!==x.situ.id ? r : null; }).filter(Boolean); }
   for(const x of RV.talk) x.situ= SITU && x.sk ? situPick(situTalk(x)) : null; }
 const situSrc=s=> s.src ? `<p class="mut src">출처: ${s.src.url?`<a href="${esc(s.src.url)}" target="_blank" rel="noopener">${esc(s.src.by)}</a>`:esc(s.src.by)}. 요지를 새로 쓴 것</p>` : "";
 const situWho=s=> s.who==="me" ? `${KO_CH[meCh()]||meCh()}로 할 때` : s.who==="op" ? `상대가 ${KO_CH[opCh()]||opCh()}일 때` : "";
 const situBody=s=>`<p>${esc(s.do)}</p>${s.alt.length?`<p class="mut">다른 선택</p><ul>${s.alt.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}${s.drill?`<p class="mut">연습: ${esc(s.drill)}</p>`:""}${situSrc(s)}`;
-const situH=s=> s ? `<section class="situ"><h3>${s.who?esc(situWho(s)):"이럴 때는"} · ${esc(s.title)}</h3>${situBody(s)}${s.ch?`<h3 class="situ-ch">${esc(situWho(s.ch))} · ${esc(s.ch.title)}</h3>${situBody(s.ch)}`:""}</section>` : "";
+const situH=s=> s ? `<section class="situ"><h3>${s.who?esc(situWho(s)):"이럴 때는"} · ${esc(s.title)}</h3>${situBody(s)}${(s.more||[]).map(m=>`<h3 class="situ-ch">그 밖에 · ${esc(m.title)}</h3>${situBody(m)}`).join("")}${s.ch?`<h3 class="situ-ch">${esc(situWho(s.ch))} · ${esc(s.ch.title)}</h3>${situBody(s.ch)}`:""}</section>` : "";
 
 /* ───────── 의도 질문 ───────── 되풀이된 것마다 무엇을 노렸는지 물음. 숫자로는 알 수 없는 것만 묻고, 답으로 등급이나 장면을 바꾸지 않음 */
 const ASK_SIT={ "wake|버튼":["상대 공격을 끊으려고","반격기나 무적기를 내려고","잡기를 풀려고","급해서 누름"], "wake|가드·대기":["타격을 막는 게 먼저라고 봄","잡기는 보고 풀려고 함","무엇을 할지 못 정함","의식하지 못함"], "wake|무적기":["상대가 타격을 깔 거라고 봄","빠져나올 다른 방법이 없었음","지고 있어서 승부를 봄","급해서 냄"],
   "block|버튼":["내 차례라고 생각함","상대 공격의 틈을 끊으려고","잡기를 막으려고","급해서 누름"], "oki|버튼":["상대가 버튼을 누를 거라고 봄","연습해 둔 셋업","잡기가 닿지 않는 거리였음","잡기는 생각하지 못함"], "oki|잡기":["상대가 가드만 할 거라고 봄","연습해 둔 셋업","타격을 깔 시간이 없었음","의식하지 못함"],
   "oki|임팩트":["상대가 버튼을 누를 거라고 봄","벽으로 보내거나 스턴을 노림","연습해 둔 셋업","급해서 누름"], "oki|패리":["상대 버튼이나 무적기를 받으려고","상대가 무엇을 하는지 보려고","잡기는 생각하지 못함","급해서 누름"], "oki|무적기":["상대가 버튼을 누를 거라고 봄","맞히면 라운드가 끝남","연습해 둔 셋업","급해서 냄"], "oki|SA":["맞히면 라운드가 끝남","상대가 버튼을 누를 거라고 봄","게이지가 넘쳐서 씀","급해서 냄"],
+  "oki|점프":["점프 공격을 겹치려고","상대가 대공을 안 쓸 거라고 봄","앞뒤를 헷갈리게 하려고","버릇처럼 뜀"], "oki|앞대시":["빨리 붙으려고","대시 뒤 잡기나 버튼을 노림","상대가 무엇을 하는지 보려고","겹칠 기술을 몰랐음"], "oki|백대시":["상대 무적기를 헛치게 하려고","거리를 벌리려고","다음에 무엇을 할지 몰랐음","의식하지 못함"],
+  "oki|앞으로 걷기":["붙어서 잡기나 버튼을 노림","상대가 무엇을 하는지 보려고","겹칠 타이밍을 몰랐음","의식하지 못함"], "oki|뒤로 걷기":["상대 무적기를 헛치게 하려고","거리를 벌리려고","다음에 무엇을 할지 몰랐음","의식하지 못함"], "oki|가드·대기":["상대 무적기를 막아 확반하려고","상대가 무엇을 하는지 보려고","겹칠 기술을 몰랐음","의식하지 못함"],
   "block|점프":["상대 잡기를 피하려고","상대 연계가 끝났다고 봄","빠져나와 거리를 벌리려고","의식하지 못함"], "block|패리":["상대가 연계를 이어 갈 거라고 봄","타격을 받아 반격하려고","잡기는 생각하지 못함","의식하지 못함"], "block|SA":["압박에서 꼭 빠져나오려고","맞히면 라운드가 끝남","상대가 이어서 누를 거라고 봄","급해서 냄"],
   "block|앞대시":["내가 유리하다고 봄","상대가 물러날 거라고 봄","다시 붙으려고","급해서 누름"], "block|이동":["거리를 벌려 잡기를 피하려고","다시 붙으려고","무엇을 할지 못 정함","의식하지 못함"], "block|잡기":["내가 유리하다고 봄","상대가 가드할 거라고 봄","상대 잡기를 풀려고","급해서 누름"],
   "block|임팩트":["상대가 이어서 누를 거라고 봄","압박에서 빠져나오려고","상대를 벽으로 보내려고","급해서 누름"], "block|무적기":["상대가 이어서 누를 거라고 봄","압박에서 꼭 빠져나오려고","지고 있어서 승부를 봄","급해서 냄"], "block|가드·대기":["내가 불리하다고 봄","상대 연계가 이어진다고 봄","무엇을 할지 못 정함","의식하지 못함"],
@@ -2384,7 +2420,7 @@ const ASK_WHY={ shimmied:["상대가 타격이나 잡기로 올 거라고 봄","
   landed:["장풍을 뛰어넘으려고","점프 공격이 닿는다고 생각함","착지하고 잡으려고","버릇처럼 뜀"], jumped:["장풍을 뛰어넘으려고","대공이 안 나올 거라고 봄","다른 접근 방법이 떠오르지 않음","버릇처럼 뜀"], takeoff:["상대 공격 사이에 빠져나가려고","상대가 잡으러 올 거라고 봄","장풍을 뛰어넘으려고","버릇처럼 뜀"], jumpedAir:["상대 점프를 막으려고","장풍을 뛰어넘으려고","먼저 닿을 거라고 생각함","버릇처럼 뜀"], moving:["거리를 좁히려고","거리를 벌리려고","장풍이나 잡기를 피하려고","의식하지 못함"], open:["걸어서 거리를 맞추던 중","가드하고 있다고 생각함","무엇을 할지 못 정함","다른 공격을 기다림"], low:["중단이나 잡기를 의식함","하단이 닿지 않는 거리라고 봄","뒤로 걷던 중이었음","의식하지 못함"], over:["하단을 의식함","중단인 줄 몰랐음","알았지만 반응이 늦음","의식하지 못함"],
   back:["서서 막고 있었음","앉아서 막고 있었음","뒤로 걷던 중이었음","막으려고 했는데 늦음"], armored:["임팩트가 안 나올 거라고 봄","알았지만 반응이 늦음","기술을 멈출 수 없었음","의식하지 못함"], _:["상대 공격을 끊으려고","상대가 가만히 있을 거라고 봄","다른 기술을 내려고 했음","급해서 누름"] };
 function asksOf(rv){ const out=[], w=x=> x.ask.kind==="cause" && x.ask.why==="clash" ? 1 : x.ask.kind==="by" && !x.ask.pre ? 2 : 5, L=rv.repeat.filter(x=>x.ask).map((x,i)=>({x,i})).sort((a,b)=>w(b.x)-w(a.x) || a.i-b.i).map(o=>o.x), kinds=new Set();
-  const SIT={wake:"일어날 때", block:"상대 기술을 막은 뒤", oki:"상대를 넘어뜨리고 공격한"}, make=x=>{ const a=x.ask, id=[a.kind,a.sit||a.why||a.k||"",a.where||"",a.a||""].join("|");
+  const SIT={wake:"일어날 때", block:"상대 기술을 막은 뒤", oki:"상대를 넘어뜨린 뒤"}, make=x=>{ const a=x.ask, id=[a.kind,a.sit||a.why||a.k||"",a.where||"",a.a||""].join("|");
     if(a.kind==="sit") return {id, times:x.times, q:`${a.where}${SIT[a.sit]} ${a.of}번 중 ${a.n}번 ${a.a==="버튼" ? (a.sit==="oki"?"타격을 냄":"버튼을 누름") : a.a==="가드·대기" ? "가드만 하거나 기다림" : `${a.name} 선택`}${a.k?` (${a.k} 등)`:""}. 무엇을 노렸나?`, opts:ASK_SIT[`${a.sit}|${a.a}`]||ASK_SIT._};
     if(a.kind==="shot") return {id, times:x.times, q:`장풍 ${a.of}번 중 ${a.n}번에 상대가 패리를 누름. 장풍을 쏜 이유는?`, opts:["움직임을 묶고 점프를 유도하려고","가드시켜 드라이브를 깎으려고","따라 들어가거나 잡으려고","패리하는 줄 몰랐음"]};
     if(a.kind==="jump") return {id, times:x.times, q:`점프 ${a.of}번 중 ${a.n}번을 공중에서 맞음. 뛴 이유는?`, opts:["장풍을 뛰어넘으려고","대공이 안 나올 거라고 봄","다른 접근 방법이 떠오르지 않음","버릇처럼 뜀"]};
